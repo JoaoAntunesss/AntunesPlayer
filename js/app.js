@@ -7909,6 +7909,22 @@ const FB = {
 };
 let signing = false;
 const CK = ['ap.sources', 'ap.favs', 'ap.lists', 'ap.set'],
+  // progress (what you watched, where you stopped, last episode of each series): sent a little later, in batches
+  WK = ['ap.pos', 'ap.seen', 'ap.wts', 'ap.slast'],
+  // settings that follow you; the rest (stability, proxy, TV mode, start screen…) belong to each device
+  SHARED_SET = [
+    'theme',
+    'style',
+    'panelBg',
+    'hidden',
+    'locked',
+    'pin',
+    'subLangs',
+    'subSize',
+    'subAuto',
+    'osKey',
+    'numberMode'
+  ],
   PEPPER = '|AntunesPlayer.sync.v1';
 const C = {
   user: null,
@@ -8039,9 +8055,10 @@ async function unseal(s, secret) {
 }
 const userSecret = () => C.user.uid + PEPPER;
 function bundle() {
-  const set = Object.assign({}, S.set);
-  delete set.tv;
-  delete set.tvMode;
+  const set = {};
+  SHARED_SET.forEach(k => {
+    if (S.set[k] !== undefined) set[k] = S.set[k];
+  });
   const sources = S.sources.map(x => {
     const o = Object.assign({}, x);
     if (o.text && o.text.length > 400000) delete o.text;
@@ -8114,8 +8131,9 @@ function applyBundle(b, mode, pick) {
       S.lists = L;
       LS.set('ap.lists', L);
       if (b.set) {
-        const keep = { tv: S.set.tv, tvMode: S.set.tvMode };
-        Object.assign(S.set, b.set, keep);
+        SHARED_SET.forEach(k => {
+          if (b.set[k] !== undefined) S.set[k] = b.set[k];
+        });
         saveSet();
         applyLook();
       }
@@ -8128,37 +8146,81 @@ function applyBundle(b, mode, pick) {
   if (!S.sources.some(x => x.id === S.srcId)) selectSource(S.sources[0] && S.sources[0].id);
   else render();
 }
+// what this device changed since the last sync (so a newer copy from another device does not undo it)
+const dirtyK = () => LS.get('ap.dirtyK', {});
+// bring in what other devices saved: progress always merges (newest wins per title);
+// playlists, favourites and lists come from the other device unless they were also changed here
+function integrate(b) {
+  if (!b) return;
+  const d = dirtyK();
+  if (!d.sources && !d.favs && !d.lists) applyBundle(b, 'replace');
+  else {
+    C.applying = true;
+    try {
+      if (typeof profIsMain !== 'function' || profIsMain()) mergeWatch(b.watch);
+    } finally {
+      C.applying = false;
+    }
+    if (typeof refreshVis === 'function') refreshVis();
+    render();
+  }
+}
 async function cloudPush() {
   if (!C.user || !C.sync) return;
-  const fb = await fbLoad(),
-    now = Date.now();
+  const fb = await fbLoad();
+  try {
+    const r = await readRemote();
+    if (r && r.dev !== C.dev && r.t > LS.get('ap.cloudT', 0)) integrate(r.data);
+  } catch (e) {}
+  const now = Date.now();
   await fb
     .database()
     .ref('users/' + C.user.uid)
     .set({ d: await seal(bundle(), userSecret()), t: now, dev: C.dev });
   LS.set('ap.cloudT', now);
   LS.set('ap.dirty', false);
+  LS.set('ap.dirtyK', {});
   C.err = '';
 }
-const schedulePush = () => {
+const schedulePush = (k, wait) => {
   if (C.applying) return;
   LS.set('ap.dirty', true);
+  if (k) {
+    const d = dirtyK();
+    if (!d[k]) {
+      d[k] = 1;
+      LS.set('ap.dirtyK', d);
+    }
+  }
   if (!C.user || !C.sync) return;
+  // a playlist or favourite goes out in seconds; progress waits a bit, unless something sooner is already planned
+  const due = Date.now() + (wait || 2500);
+  if (C.pushT && C.pushDue && C.pushDue <= due) return;
   clearTimeout(C.pushT);
-  C.pushT = setTimeout(
-    () =>
-      cloudPush().catch(e => {
-        C.err = e.message;
-        console.warn('sync', e);
-      }),
-    2500
-  );
+  C.pushDue = due;
+  C.pushT = setTimeout(() => {
+    C.pushT = 0;
+    C.pushDue = 0;
+    cloudPush().catch(e => {
+      C.err = e.message;
+      console.warn('sync', e);
+    });
+  }, wait || 2500);
+};
+// send what is pending right away (app going to the background, video paused)
+const flushPush = () => {
+  if (!C.user || !C.sync || !LS.get('ap.dirty', false)) return;
+  clearTimeout(C.pushT);
+  C.pushT = 0;
+  C.pushDue = 0;
+  cloudPush().catch(() => {});
 };
 {
   const raw = LS.set;
   LS.set = (k, v) => {
     raw(k, v);
-    if (CK.includes(k)) schedulePush();
+    if (CK.includes(k)) schedulePush(k.slice(3));
+    else if (WK.includes(k)) schedulePush(null, 20000);
   };
 }
 async function readRemote() {
@@ -8218,7 +8280,7 @@ async function onSignedIn(u) {
       C.err = e.message;
     });
   else if (r.t > LS.get('ap.cloudT', 0)) {
-    applyBundle(r.data, 'replace');
+    integrate(r.data);
     LS.set('ap.cloudT', r.t);
   }
   listenRemote(u);
@@ -8237,16 +8299,36 @@ async function listenRemote(u) {
         !v.d ||
         v.dev === C.dev ||
         v.t <= LS.get('ap.cloudT', 0) ||
-        LS.get('ap.dirty', false) ||
-        dlg.open
+        (dlg.open && dlg.dataset.connect)
       )
         return;
       try {
-        applyBundle(await unseal(v.d, userSecret()), 'replace');
+        integrate(await unseal(v.d, userSecret()));
         LS.set('ap.cloudT', v.t);
+        if (LS.get('ap.dirty', false)) schedulePush();
       } catch (e) {}
     });
 }
+// coming back to the app (phone unlocked, TV box woken up): fetch what the other devices did meanwhile
+async function cloudRefresh() {
+  if (!C.user || !C.sync) return;
+  try {
+    const r = await readRemote();
+    if (r && r.dev !== C.dev && r.t > LS.get('ap.cloudT', 0)) {
+      integrate(r.data);
+      LS.set('ap.cloudT', r.t);
+      if (LS.get('ap.dirty', false)) schedulePush();
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushPush();
+  else cloudRefresh();
+});
+addEventListener('pagehide', flushPush);
+v.addEventListener('pause', () => {
+  if (isVodNow()) setTimeout(flushPush, 1500);
+});
 function connectDialog(data, mode, after) {
   const src = data.sources || [];
   // another dialog (plan, devices…) is open: show this one when it closes, never on top of it
