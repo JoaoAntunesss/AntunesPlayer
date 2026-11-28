@@ -13,7 +13,7 @@ Object.assign(PT, {
   'Your free day is over': 'O teu dia grátis acabou',
   'Sign in to start watching': 'Entra para começares a ver',
   'Sign in with your Google account to start your 24 free hours. Your playlists, favourites and subscription stay in the account, on every device.':
-    'Entra com a tua conta Google para começares as tuas 24 horas grátis. As tuas listas, favoritos e subscrição ficam na conta, em todos os aparelhos.',
+    'Entra com o Google ou com email para começares as tuas 24 horas grátis. As tuas listas, favoritos e subscrição ficam na conta, em todos os aparelhos.',
   'AWplayer costs 1 € a month. You can cancel whenever you want.':
     'O AWplayer custa 1 € por mês, ou 10 € por ano (dois meses grátis). Cancelas quando quiseres.',
   '10 € a year': '10 € por ano',
@@ -161,12 +161,13 @@ function planoShow() {
     <div class="row" style="flex-wrap:wrap">${
       u
         ? `<button class="btn" id="plDone">${t('I have paid')}</button>${tv ? '' : `<button class="btn" id="plPayY">${t('10 € a year')}</button><button class="btn p" id="plPay">${t('Pay 1 € a month')}</button>`}`
-        : `<button class="btn p" id="plIn">${ic('user')} ${t('Sign in with Google')}</button><button class="btn" id="plCode">${ic('tv')} ${t('Sign in with a code (TV)')}</button><button class="btn" id="plX">${t('Close')}</button>`
+        : `<button class="btn p" id="plIn">${ic('user')} ${t('Sign in with Google')}</button><button class="btn" id="plMail">${ic('user')} ${t('Sign in with email')}</button><button class="btn" id="plCode">${ic('tv')} ${t('Sign in with a code (TV)')}</button><button class="btn" id="plX">${t('Close')}</button>`
     }</div>`
   );
   if (!u) {
     // boxes and TVs often have no Google account: sign in with a code from the phone instead
     $('#plCode').onclick = () => pairDialog();
+    $('#plMail').onclick = () => emailDialog();
     $('#plX').onclick = () => dlg.close();
     $('#plIn').onclick = async () => {
       await signInFlow();

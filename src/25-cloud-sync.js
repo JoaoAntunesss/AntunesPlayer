@@ -28,7 +28,26 @@ const C = {
     })()
 };
 Object.assign(PT, {
-  'Google account': 'Conta Google',
+  'Google account': 'Conta',
+  'Sign in with email': 'Entrar com email',
+  'Sign in': 'Entrar',
+  'No internet connection. Try again.': 'Sem ligação à internet. Tenta outra vez.',
+  'Create account': 'Criar conta',
+  Password: 'Palavra-passe',
+  'Forgot password': 'Esqueci-me da palavra-passe',
+  'Use the same email and password on every device. Your playlists, favourites and settings follow you.':
+    'Usa o mesmo email e palavra-passe em todos os aparelhos. As tuas listas, favoritos e definições vão contigo.',
+  'Wrong email or password': 'Email ou palavra-passe errados',
+  'There is already an account with this email. Sign in, or use Google if you created it with Google.':
+    'Já existe uma conta com este email. Entra, ou usa o Google se a criaste com o Google.',
+  'The password needs at least 6 characters': 'A palavra-passe precisa de pelo menos 6 caracteres',
+  'Invalid email': 'Email inválido',
+  'Too many attempts. Wait a few minutes.': 'Demasiadas tentativas. Espera uns minutos.',
+  'Email sign-in is not active yet.': 'O login com email ainda não está ativo.',
+  'Write your email first': 'Escreve primeiro o teu email',
+  'If there is an account with this email, you will receive a link to choose a new password.':
+    'Se existir uma conta com este email, vais receber um link para escolheres uma nova palavra-passe.',
+  'Account created. Check your email to confirm it.': 'Conta criada. Vê o teu email para a confirmares.',
   'Sign in with Google': 'Entrar com Google',
   'Sign out': 'Sair',
   'Signed in as': 'Entraste como',
@@ -36,14 +55,14 @@ Object.assign(PT, {
   Synced: 'Sincronizado',
   'Not synced yet': 'Ainda não sincronizado',
   'Your playlists, favourites, lists and settings are saved in your Google account and appear on every device where you sign in. Playlist logins are encrypted before they leave this device.':
-    'As tuas listas, favoritos, listas próprias e definições ficam guardados na tua conta Google e aparecem em todos os aparelhos onde entrares. Os logins das listas são encriptados antes de saírem deste aparelho.',
+    'As tuas listas, favoritos, listas próprias e definições ficam guardados na tua conta (Google ou email) e aparecem em todos os aparelhos onde entrares. Os logins das listas são encriptados antes de saírem deste aparelho.',
   'Sign in with a code (TV)': 'Entrar com código (TV)',
   'Send to a TV': 'Enviar para uma TV',
   'Code shown on the TV': 'Código que aparece na TV',
   'Sent. Look at the TV.': 'Enviado. Olha para a TV.',
   'The code has 8 letters/numbers': 'O código tem 8 letras/números',
   'On your phone, open AWplayer (app or website), sign in with Google, then Settings → Google account → Send to a TV, and type this code:':
-    'No telemóvel, abre o AWplayer (app ou site), entra com o Google e vai a Definições → Conta Google → Enviar para uma TV, e escreve este código:',
+    'No telemóvel, abre o AWplayer (app ou site), entra na tua conta e vai a Definições → Conta → Enviar para uma TV, e escreve este código:',
   'Waiting for your phone…': 'À espera do telemóvel…',
   'The code expired. Open it again for a new one.': 'O código expirou. Abre outra vez para teres um novo.',
   'Playlists in your account': 'Listas na tua conta',
@@ -57,7 +76,7 @@ Object.assign(PT, {
   'Signed out. Your data stays on this device.': 'Saíste. Os dados ficam neste aparelho.',
   Account: 'Conta',
   'Your playlists are already in your Google account. Sign in to get them back.':
-    'As tuas listas podem estar na tua conta Google. Entra para as recuperares.',
+    'As tuas listas podem estar na tua conta. Entra para as recuperares.',
   'on this device': 'neste aparelho',
   'Sync error': 'Erro de sincronização',
   Watched: 'Visto',
@@ -393,6 +412,8 @@ async function googleSignIn() {
 // a fresh Google credential for the same account, to hand to a TV (does not change who is signed in here)
 async function googleToken() {
   const P = window.Capacitor && Capacitor.Plugins;
+  // accounts created with email and password: the TV gets the playlists, and signs in with the same email there
+  if (C.user && !(C.user.providerData || []).some(x => x && x.providerId === 'google.com')) return null;
   if (NATIVE) {
     if (!P || !P.FirebaseAuthentication) return null;
     const r = await P.FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
@@ -432,7 +453,7 @@ function accountDialog() {
     u
       ? `<p>${t('Signed in as')} <b>${esc(u.email || u.displayName || '')}</b><br><small class="mut">${when ? t('Synced') + ' · ' + new Date(when).toLocaleString(LANG === 'pt' ? 'pt-PT' : undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : t('Not synced yet')}${C.err ? ' · ' + esc(C.err) : ''}</small></p>
   ${planoLinha()}<div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn" id="aSync">${ic('refresh')} ${t('Sync now')}</button><button class="btn" id="aTv">${ic('tv')} ${t('Send to a TV')}</button><button class="btn" id="aOut">${t('Sign out')}</button></div>`
-      : `<div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn p" id="aIn">${ic('user')} ${t('Sign in with Google')}</button><button class="btn" id="aCode">${ic('tv')} ${t('Sign in with a code (TV)')}</button></div>`
+      : `<div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn p" id="aIn">${ic('user')} ${t('Sign in with Google')}</button><button class="btn" id="aMail">${ic('user')} ${t('Sign in with email')}</button><button class="btn" id="aCode">${ic('tv')} ${t('Sign in with a code (TV)')}</button></div>`
   }
   <div class="row"><button class="btn p" id="dx">${t('Close')}</button></div>`);
   $('#dx').onclick = () => dlg.close();
@@ -464,8 +485,74 @@ function accountDialog() {
     };
   } else {
     $('#aIn').onclick = signInFlow;
+    $('#aMail').onclick = () => emailDialog(accountDialog);
     $('#aCode').onclick = pairDialog;
   }
+}
+/* email and password, for people who do not want to link a Google account */
+function emailMsg(e) {
+  const c = String((e && e.code) || '');
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return t('Wrong email or password');
+  if (/email-already-in-use/.test(c))
+    return t('There is already an account with this email. Sign in, or use Google if you created it with Google.');
+  if (/weak-password/.test(c)) return t('The password needs at least 6 characters');
+  if (/invalid-email|missing-email/.test(c)) return t('Invalid email');
+  if (/too-many-requests/.test(c)) return t('Too many attempts. Wait a few minutes.');
+  if (/operation-not-allowed/.test(c)) return t('Email sign-in is not active yet.');
+  if (/network-request-failed/.test(c)) return t('No internet connection. Try again.');
+  return t('Could not sign in') + ': ' + ((e && (e.message || e.code)) || e);
+}
+function emailDialog(back) {
+  openDlg(
+    `<h2>${ic('user')} ${t('Sign in with email')}</h2><p class="mut">${t('Use the same email and password on every device. Your playlists, favourites and settings follow you.')}</p><label>Email</label><input id="emE" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"><label>${t('Password')}</label><input id="emP" type="password" autocomplete="current-password"><p class="mut" id="emSt" role="status"></p><div class="row" style="flex-wrap:wrap"><button class="btn" id="emBack">${t('Cancel')}</button><button class="btn" id="emForgot">${t('Forgot password')}</button><button class="btn" id="emNew">${t('Create account')}</button><button class="btn p" id="emGo">${t('Sign in')}</button></div>`
+  );
+  const st = m => ($('#emSt').textContent = m || ''),
+    em = () => $('#emE').value.trim(),
+    pw = () => $('#emP').value,
+    btns = ['#emGo', '#emNew', '#emForgot'];
+  const busy = b => btns.forEach(x => ($(x).disabled = b));
+  $('#emBack').onclick = () => (back ? back() : dlg.close());
+  const run = async criar => {
+    if (signing) return;
+    if (!em()) return st(t('Write your email first'));
+    signing = true;
+    busy(true);
+    st(t('Signing in…'));
+    try {
+      const boot = cloudBoot(true),
+        fb = await fbLoad();
+      if (criar) {
+        const r = await fb.auth().createUserWithEmailAndPassword(em(), pw());
+        if (r && r.user) r.user.sendEmailVerification().catch(() => {});
+        toast(t('Account created. Check your email to confirm it.'));
+      } else await fb.auth().signInWithEmailAndPassword(em(), pw());
+      await boot;
+      if (typeof planoCheck === 'function') planoCheck(true);
+      if (dlg.open && $('#emGo', dlg)) dlg.close();
+    } catch (e) {
+      st(emailMsg(e));
+    } finally {
+      signing = false;
+      if ($('#emGo', dlg)) busy(false);
+    }
+  };
+  $('#emGo').onclick = () => run(false);
+  $('#emNew').onclick = () => run(true);
+  $('#emP').onkeydown = e => {
+    if (e.key === 'Enter') run(false);
+  };
+  $('#emForgot').onclick = async () => {
+    if (!em()) return st(t('Write your email first'));
+    try {
+      const fb = await fbLoad();
+      fb.auth().languageCode = LANG === 'pt' ? 'pt' : 'en';
+      await fb.auth().sendPasswordResetEmail(em());
+    } catch (e) {
+      if (!/user-not-found/.test(String((e && e.code) || ''))) return st(emailMsg(e));
+    }
+    st(t('If there is an account with this email, you will receive a link to choose a new password.'));
+  };
+  setTimeout(() => $('#emE') && $('#emE').focus(), 50);
 }
 async function signInFlow() {
   if (signing) return;
