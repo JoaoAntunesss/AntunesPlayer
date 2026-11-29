@@ -193,6 +193,8 @@ const S = {
   recent: LS.get('ap.recent', []),
   set: Object.assign(
     { proxy: '', proxyStreams: false, numberMode: 'chno', theme: 'night', tv: false },
+    // new installs start with the Glass look; people who already use the app keep theirs
+    LS.get('ap.set', null) === null && !LS.get('ap.sources', null) ? { style: 'glass' } : {},
     LS.get('ap.set', {})
   ),
   group: 'all',
