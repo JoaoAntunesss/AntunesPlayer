@@ -491,16 +491,22 @@ function renderFlix() {
     }, 8000);
 }
 
-/* Netflix-style "next episode" card in the last seconds of an episode */
+/* Netflix-style "next episode" card: as soon as the end credits start (when we know where they start), otherwise in
+   the last seconds of the episode */
+const NU_WAIT = 10; // seconds the card counts down over the credits before the next episode starts
 let nuDismissed = '',
-  nuNext = null;
+  nuNext = null,
+  nuAt = null;
 function nextUpTick() {
   const box = $('#nextUp');
   if (!box) return;
   const c = S.cur,
-    rem = isFinite(v.duration) ? v.duration - v.currentTime : 1e9;
-  if (!c || !c.ser || !isVodNow() || v.duration < 300 || rem > 20 || nuDismissed === c.key) {
+    rem = isFinite(v.duration) ? v.duration - v.currentTime : 1e9,
+    cs = c && c.ser && typeof creditsAt === 'function' ? creditsAt(c) : null,
+    due = cs != null ? v.currentTime >= cs && rem > 2 : rem <= 20;
+  if (!c || !c.ser || !isVodNow() || v.duration < 300 || !due || nuDismissed === c.key) {
     if (!box.hidden) box.hidden = true;
+    nuAt = null;
     return;
   }
   if (!nuNext || nuNext.from !== c.key) {
@@ -508,32 +514,37 @@ function nextUpTick() {
     nuNext = nx ? { from: c.key, ep: nx } : { from: c.key, ep: null };
   }
   if (!nuNext.ep) return;
-  const secs = Math.max(0, Math.ceil(rem));
+  if (nuAt == null) nuAt = v.currentTime;
+  // over the credits: a short countdown, then the next episode; without credit times: until the episode ends
+  const total = cs != null ? Math.min(NU_WAIT, rem) : 20,
+    secs =
+      cs != null
+        ? Math.max(0, Math.ceil(Math.min(rem, NU_WAIT - (v.currentTime - nuAt))))
+        : Math.max(0, Math.ceil(rem));
+  const go = () => {
+    const ep = nuNext.ep;
+    box.hidden = true;
+    nuDismissed = c.key;
+    nuAt = null;
+    markSeen(c);
+    enterFsFor(ep);
+  };
   if (box.hidden) {
     box.innerHTML = `<small>${t('Next episode')}</small><b>${esc(nuNext.ep.name)}</b><div class="nuacts"><button class="btn" id="nuC">${t('Watch credits')}</button><button class="btn p nub" id="nuGo">${ic('play')} <span>${t('Next episode in')} <em>${secs}</em></span><i class="nubar"></i></button></div>`;
     box.hidden = false;
-    $('#nuGo').onclick = () => {
-      const ep = nuNext.ep;
-      box.hidden = true;
-      nuDismissed = c.key;
-      markSeen(c);
-      enterFsFor(ep);
-    };
+    $('#nuGo').onclick = go;
     $('#nuC').onclick = () => {
       nuDismissed = c.key;
+      nuAt = null;
       box.hidden = true;
     };
     if (S.set.tv) $('#nuGo').focus({ preventScroll: true });
-    const bar = $('.nubar', box);
-    if (bar && bar.animate && !RM)
-      bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
-        duration: secs * 1000,
-        easing: 'linear',
-        fill: 'forwards'
-      });
   } else {
     const e = $('#nuGo em', box);
     if (e) e.textContent = secs;
   }
+  const bar = $('.nubar', box);
+  if (bar) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - secs / Math.max(1, total)))})`;
+  if (cs != null && secs === 0 && !v.paused) go();
 }
 v.addEventListener('timeupdate', nextUpTick);

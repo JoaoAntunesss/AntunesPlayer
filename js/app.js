@@ -7328,16 +7328,22 @@ function renderFlix() {
     }, 8000);
 }
 
-/* Netflix-style "next episode" card in the last seconds of an episode */
+/* Netflix-style "next episode" card: as soon as the end credits start (when we know where they start), otherwise in
+   the last seconds of the episode */
+const NU_WAIT = 10; // seconds the card counts down over the credits before the next episode starts
 let nuDismissed = '',
-  nuNext = null;
+  nuNext = null,
+  nuAt = null;
 function nextUpTick() {
   const box = $('#nextUp');
   if (!box) return;
   const c = S.cur,
-    rem = isFinite(v.duration) ? v.duration - v.currentTime : 1e9;
-  if (!c || !c.ser || !isVodNow() || v.duration < 300 || rem > 20 || nuDismissed === c.key) {
+    rem = isFinite(v.duration) ? v.duration - v.currentTime : 1e9,
+    cs = c && c.ser && typeof creditsAt === 'function' ? creditsAt(c) : null,
+    due = cs != null ? v.currentTime >= cs && rem > 2 : rem <= 20;
+  if (!c || !c.ser || !isVodNow() || v.duration < 300 || !due || nuDismissed === c.key) {
     if (!box.hidden) box.hidden = true;
+    nuAt = null;
     return;
   }
   if (!nuNext || nuNext.from !== c.key) {
@@ -7345,33 +7351,38 @@ function nextUpTick() {
     nuNext = nx ? { from: c.key, ep: nx } : { from: c.key, ep: null };
   }
   if (!nuNext.ep) return;
-  const secs = Math.max(0, Math.ceil(rem));
+  if (nuAt == null) nuAt = v.currentTime;
+  // over the credits: a short countdown, then the next episode; without credit times: until the episode ends
+  const total = cs != null ? Math.min(NU_WAIT, rem) : 20,
+    secs =
+      cs != null
+        ? Math.max(0, Math.ceil(Math.min(rem, NU_WAIT - (v.currentTime - nuAt))))
+        : Math.max(0, Math.ceil(rem));
+  const go = () => {
+    const ep = nuNext.ep;
+    box.hidden = true;
+    nuDismissed = c.key;
+    nuAt = null;
+    markSeen(c);
+    enterFsFor(ep);
+  };
   if (box.hidden) {
     box.innerHTML = `<small>${t('Next episode')}</small><b>${esc(nuNext.ep.name)}</b><div class="nuacts"><button class="btn" id="nuC">${t('Watch credits')}</button><button class="btn p nub" id="nuGo">${ic('play')} <span>${t('Next episode in')} <em>${secs}</em></span><i class="nubar"></i></button></div>`;
     box.hidden = false;
-    $('#nuGo').onclick = () => {
-      const ep = nuNext.ep;
-      box.hidden = true;
-      nuDismissed = c.key;
-      markSeen(c);
-      enterFsFor(ep);
-    };
+    $('#nuGo').onclick = go;
     $('#nuC').onclick = () => {
       nuDismissed = c.key;
+      nuAt = null;
       box.hidden = true;
     };
     if (S.set.tv) $('#nuGo').focus({ preventScroll: true });
-    const bar = $('.nubar', box);
-    if (bar && bar.animate && !RM)
-      bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
-        duration: secs * 1000,
-        easing: 'linear',
-        fill: 'forwards'
-      });
   } else {
     const e = $('#nuGo em', box);
     if (e) e.textContent = secs;
   }
+  const bar = $('.nubar', box);
+  if (bar) bar.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 - secs / Math.max(1, total)))})`;
+  if (cs != null && secs === 0 && !v.paused) go();
 }
 v.addEventListener('timeupdate', nextUpTick);
 
@@ -7385,7 +7396,8 @@ v.addEventListener('timeupdate', nextUpTick);
    The button shows for a few seconds when the intro starts, and again while the controls are on screen; then it gets out
    of the way. */
 const INTRO = LS.get('ap.intro', {}), // learned, per series: { L: [{ s, e }, …] } (older versions kept one { s, e })
-  INTRODB = LS.get('ap.introdb', {}), // from TheIntroDB, per episode key: { i: [s, e] | null, r: [s, e] | null, t }
+  INTRODB = LS.get('ap.introdb', {}), // from TheIntroDB, per episode key: { i: [s, e] | null, r: [s, e] | null, c: s | null, t, v }
+  CREDLEN = LS.get('ap.credlen', {}), // per series: how long the credits usually last (seconds before the end)
   SERTMDB = LS.get('ap.sertmdb', {}); // series key -> TMDB id ('' when the provider has none)
 const INTRO_SHOW = 8000, // how long the button stays when the intro starts
   INTRO_API = 'https://api.theintrodb.org/v4/media';
@@ -7431,7 +7443,7 @@ const introPair = a => {
 async function introFetch(c) {
   if (!c || !c.ser || !navigator.onLine) return;
   const old = INTRODB[c.key];
-  if (old && Date.now() - old.t < (old.i || old.r ? 30 : 3) * 86400e3) return; // found: 30 days; not there yet: 3 days
+  if (old && old.v === 2 && Date.now() - old.t < (old.i || old.r || old.c ? 30 : 3) * 86400e3) return; // found: 30 days; not there yet: 3 days
   const n = epNum(c),
     id = n && (await introTmdb(c.ser));
   if (!id) return;
@@ -7441,7 +7453,14 @@ async function introFetch(c) {
     const r = await fetch(INTRO_API + '?' + q, { cache: 'no-store' });
     if (r.status === 429) return;
     const d = r.ok ? await r.json() : {};
-    INTRODB[c.key] = { i: introPair(d.intro), r: introPair(d.recap), t: Date.now() };
+    const cr = (d.credits || []).find(o => o && o.start_ms != null),
+      cs = cr ? cr.start_ms / 1000 : null;
+    INTRODB[c.key] = { i: introPair(d.intro), r: introPair(d.recap), c: cs, t: Date.now(), v: 2 };
+    const dur = isFinite(v.duration) && S.cur === c ? v.duration : c.dur;
+    if (cs && dur > 300 && dur - cs > 5 && dur - cs < 600) {
+      CREDLEN[c.ser] = Math.round(dur - cs);
+      LS.set('ap.credlen', CREDLEN);
+    }
     const ks = Object.keys(INTRODB);
     if (ks.length > 400) ks.slice(0, ks.length - 400).forEach(k => delete INTRODB[k]);
     LS.set('ap.introdb', INTRODB);
@@ -7574,6 +7593,16 @@ v.addEventListener('seeked', () => {
     introOff = c.key;
   }
 });
+
+/* where the end credits start in this episode: TheIntroDB for this episode, or how long they last in other
+   episodes of the same series; null when nobody knows yet */
+function creditsAt(c) {
+  if (!c || !c.ser || !isFinite(v.duration) || v.duration < 300) return null;
+  const d = INTRODB[c.key];
+  let at = d && d.c ? d.c : CREDLEN[c.ser] ? v.duration - CREDLEN[c.ser] : null;
+  if (at == null || at < v.duration * 0.6 || at > v.duration - 5) return null;
+  return at;
+}
 
 // ===== src/23-flix-detail.js =====
 /* ---------- AWFLIX, round 2: intro, Netflix-style continue cards, title page ---------- */
