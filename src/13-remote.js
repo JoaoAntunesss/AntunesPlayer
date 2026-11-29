@@ -206,10 +206,39 @@ function spatial(k, scope) {
   if (bestIn) best = bestIn;
   if (best) {
     best.focus({ preventScroll: true });
-    best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (document.body.classList.contains('tv') && !best.closest('dialog')) tvGlide(best);
+    else best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return true;
   }
   return false;
+}
+// TV: glide like the big streaming apps — a row slides so the chosen item sits at its start,
+// and the page slides so the chosen row sits near the top (the hero stays whole while you are in it)
+function tvGlide(el) {
+  const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  let row = null;
+  for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
+    const cs = getComputedStyle(sc),
+      r = sc.getBoundingClientRect();
+    if (/(auto|scroll)/.test(cs.overflowX) && sc.scrollWidth > sc.clientWidth + 2) {
+      let it = el;
+      while (it.parentElement && it.parentElement !== sc) it = it.parentElement; // whole card, e.g. the Top 10 number with its poster
+      const pad = parseFloat(cs.paddingLeft) || 0,
+        x = it.getBoundingClientRect().left - r.left + sc.scrollLeft - pad;
+      sc.scrollTo({ left: Math.max(0, Math.min(x, sc.scrollWidth - sc.clientWidth)), behavior: smooth });
+      if (!row) row = sc.parentElement || sc;
+    } else if (/(auto|scroll)/.test(cs.overflowY) && sc.scrollHeight > sc.clientHeight + 2) {
+      const box = (row && sc.contains(row) ? row : el).getBoundingClientRect(),
+        y = box.top - r.top + sc.scrollTop,
+        h = sc.clientHeight;
+      let to;
+      if (y + Math.min(box.height, h * 0.5) < h * 0.62) to = 0;
+      else if (box.height > h * 0.7) to = el.getBoundingClientRect().top - r.top + sc.scrollTop - h * 0.3;
+      else to = y - h * 0.22;
+      sc.scrollTo({ top: Math.max(0, Math.min(to, sc.scrollHeight - h)), behavior: smooth });
+      break;
+    }
+  }
 }
 document.addEventListener('keydown', e => {
   const k = e.key;
