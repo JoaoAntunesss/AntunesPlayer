@@ -56,7 +56,9 @@ function route() {
   S.fx =
     view === 'flix' || (S.fx && (view === 'detail' || view === 'search' || (view === 'browse' && S.mode !== 'live')));
   document.body.classList.toggle('fx', !!S.fx);
-  if (view === 'flix' && S.view !== 'flix' && S.view !== 'detail') fxIntro();
+  if (view === 'home' || (view === 'browse' && S.mode === 'live')) PGATE.ok = false; // left AWFLIX: ask again
+  const gate = view === 'flix' && !PGATE.ok;
+  if (!gate && view === 'flix' && S.view !== 'flix' && S.view !== 'detail') fxIntro();
   {
     const viaDetalhe =
       (prevView === 'detail' && (view === 'search' || view === 'browse')) ||
@@ -72,6 +74,11 @@ function route() {
   document.body.dataset.view = view;
   document.body.dataset.mode = view === 'browse' ? S.mode : '';
   render();
+  if (gate) profGate(false);
+  else if (PGATE.open && view !== 'flix') {
+    gateClosed();
+    dlg.close();
+  }
   if (view === 'search') setTimeout(() => $('#q').focus(), 50);
   if (S.set.tv) setTimeout(tvFocus, 30);
 }

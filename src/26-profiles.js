@@ -85,25 +85,78 @@ function profBundle() {
       }
     }
   });
-  return { list: PROFS.list, data };
+  return { list: PROFS.list, data, gone: PROFS.gone || [] };
 }
-// what comes from the account; returns the active profile's lists/progress to apply now
-function profApply(bp, mode) {
-  if (!bp || !Array.isArray(bp.list) || !bp.list.length) return null;
-  if (mode === 'replace') PROFS.list = bp.list.map(p => Object.assign({}, p));
-  else
-    bp.list.forEach(p => {
-      if (!PROFS.list.some(x => x.id === p.id)) PROFS.list.push(Object.assign({}, p));
+// one profile's history from this device and from the account, together: for each title the newest one wins
+function profMergeData(mine, theirs, theirLists) {
+  const out = Object.assign({}, theirs, mine),
+    read = (o, k, d) => {
+      try {
+        return o && o[k] != null ? JSON.parse(o[k]) : d;
+      } catch (e) {
+        return d;
+      }
+    },
+    obj = (o, k) => read(o, k, {});
+  const wts = obj(mine, 'ap.wts'),
+    tw = obj(theirs, 'ap.wts'),
+    pos = obj(mine, 'ap.pos'),
+    dur = obj(mine, 'ap.dur'),
+    seen = Object.assign(obj(theirs, 'ap.seen'), obj(mine, 'ap.seen')),
+    slast = obj(mine, 'ap.slast'),
+    tpos = obj(theirs, 'ap.pos'),
+    tdur = obj(theirs, 'ap.dur'),
+    tsl = obj(theirs, 'ap.slast');
+  Object.keys(tw).forEach(k => {
+    if (wts[k] && wts[k] >= tw[k]) return;
+    wts[k] = tw[k];
+    if (tpos[k] != null) pos[k] = tpos[k];
+    else if (seen[k]) delete pos[k];
+    if (tdur[k]) dur[k] = tdur[k];
+  });
+  Object.keys(tsl).forEach(k => {
+    if (!slast[k] || tsl[k].t > slast[k].t) slast[k] = tsl[k];
+  });
+  const maps = {
+    'ap.wts': wts,
+    'ap.pos': pos,
+    'ap.dur': dur,
+    'ap.seen': seen,
+    'ap.slast': slast,
+    'ap.eps': Object.assign(obj(theirs, 'ap.eps'), obj(mine, 'ap.eps'))
+  };
+  Object.keys(maps).forEach(k => (out[k] = JSON.stringify(maps[k])));
+  if (theirLists)
+    ['ap.favs', 'ap.lists'].forEach(k => {
+      if (theirs && theirs[k] != null) out[k] = theirs[k];
     });
-  if (!PROFS.list.some(p => p.id === PROFS.cur)) PROFS.cur = PROFS.list[0].id;
+  return out;
+}
+// what comes from the account; returns the active profile's lists/progress to apply now.
+// mode: 'sync' (another device saved), 'replace' or 'merge' (connecting this device)
+function profApply(bp, mode, keepLists) {
+  if (!bp || !Array.isArray(bp.list) || !bp.list.length) return null;
+  const gone = new Set([...(PROFS.gone || []), ...(bp.gone || [])]);
+  bp.list.forEach(p => {
+    const mine = PROFS.list.find(x => x.id === p.id);
+    if (!mine) PROFS.list.push(Object.assign({}, p));
+    else if (mode === 'replace' || (p.t || 0) > (mine.t || 0)) Object.assign(mine, p);
+  });
+  // a profile deleted on any device stays deleted (the one in use here only goes when you leave it)
+  PROFS.gone = [...gone];
+  PROFS.list = PROFS.list.filter(p => p.id === PROFS.cur || !gone.has(p.id));
   localStorage.setItem('ap.profiles', JSON.stringify(PROFS));
   Object.keys(bp.data || {}).forEach(id => {
-    if (
-      id !== PROFS.cur &&
-      PROFS.list.some(p => p.id === id) &&
-      (mode === 'replace' || localStorage.getItem('ap.prof.' + id) == null)
-    )
-      localStorage.setItem('ap.prof.' + id, JSON.stringify(bp.data[id] || {}));
+    if (id === PROFS.cur || !PROFS.list.some(p => p.id === id)) return;
+    let mine = null;
+    try {
+      mine = JSON.parse(localStorage.getItem('ap.prof.' + id));
+    } catch (e) {}
+    const theirs = bp.data[id] || {};
+    localStorage.setItem(
+      'ap.prof.' + id,
+      JSON.stringify(mine ? profMergeData(mine, theirs, mode === 'replace' || (mode === 'sync' && !keepLists)) : theirs)
+    );
   });
   return bp.data && bp.data[PROFS.cur] ? profUnpack(bp.data[PROFS.cur]) : null;
 }
@@ -136,7 +189,7 @@ function profMainData() {
     return null;
   }
 }
-function switchProfile(id) {
+function switchProfile(id, hash) {
   if (id === PROFS.cur) {
     dlg.close();
     return;
@@ -147,6 +200,7 @@ function switchProfile(id) {
     LS.set('ap.dur', DUR);
     saveWatch();
   } catch (e) {}
+  S.switching = true; // no sync until the reload: memory still holds the previous profile
   profSnap(PROFS.cur);
   let o = {};
   try {
@@ -157,9 +211,10 @@ function switchProfile(id) {
     else localStorage.removeItem(k);
   });
   PROFS.cur = id;
+  PROFS.list = PROFS.list.filter(p => p.id === id || !(PROFS.gone || []).includes(p.id));
   profSave();
   localStorage.removeItem('ap.prof.' + id);
-  location.hash = '#home';
+  location.hash = hash || '#home';
   location.reload();
 }
 const leaveKids = go => (kidsOn() && S.set.pin ? askPin(go) : go());
@@ -187,7 +242,8 @@ function profilesDialog() {
     if (f) f.focus();
   }, 40);
 }
-function profEdit(id) {
+function profEdit(id, done) {
+  const after = done || profilesDialog;
   const p = id
       ? PROFS.list.find(x => x.id === id)
       : { name: '', kids: false, color: PROF_COLORS[PROFS.list.length % PROF_COLORS.length] },
@@ -204,7 +260,7 @@ function profEdit(id) {
         $$('[data-pc]', dlg).forEach(x => x.classList.toggle('on', x === b));
       })
   );
-  $('#dx').onclick = profilesDialog;
+  $('#dx').onclick = () => after();
   $('#pfOk').onclick = () => {
     const name = $('#pfN').value.trim();
     if (!name) {
@@ -214,7 +270,7 @@ function profEdit(id) {
     const kids = $('#pfK') ? $('#pfK').value === '1' : false;
     if (id) {
       const wasKids = !!p.kids;
-      Object.assign(p, { name, color, kids });
+      Object.assign(p, { name, color, kids, t: Date.now() });
       profSave();
       if (id === PROFS.cur && wasKids !== kids) {
         refreshVis();
@@ -223,7 +279,7 @@ function profEdit(id) {
     } else PROFS.list.push({ id: 'p' + Date.now().toString(36), name, color, kids }), profSave();
     toast(t('Saved'));
     render();
-    profilesDialog();
+    after();
   };
   const del = $('#pfDel');
   if (del)
@@ -231,8 +287,10 @@ function profEdit(id) {
       if (!confirm(t('Delete this profile and its lists and progress?'))) return;
       const wasCur = id === PROFS.cur;
       PROFS.list = PROFS.list.filter(x => x.id !== id);
+      PROFS.gone = [...(PROFS.gone || []), id];
       localStorage.removeItem('ap.prof.' + id);
       if (wasCur) {
+        S.switching = true;
         const m = PROFS.list[0].id;
         let o = {};
         try {
@@ -245,16 +303,93 @@ function profEdit(id) {
         PROFS.cur = m;
         profSave();
         localStorage.removeItem('ap.prof.' + m);
-        location.hash = '#home';
+        location.hash = done ? '#flix' : '#home';
         location.reload();
         return;
       }
       profSave();
-      profilesDialog();
+      after();
     };
   setTimeout(() => $('#pfN').focus(), 50);
 }
+/* ---------- "Who is watching?": shown when you go into AWFLIX, to pick or create a profile ---------- */
+const PGATE = { ok: sessionStorage.getItem('ap.gateOk') === '1', open: false, manual: false, edit: false };
+sessionStorage.removeItem('ap.gateOk');
+const gateClosed = () => {
+  PGATE.open = PGATE.edit = false;
+};
+function gatePass(id) {
+  PGATE.ok = true;
+  gateClosed();
+  if (id === PROFS.cur) {
+    if (dlg.open) dlg.close();
+    if (!PGATE.manual) fxIntro();
+    if (S.set.tv) setTimeout(tvFocus, 30);
+    return;
+  }
+  sessionStorage.setItem('ap.gateOk', '1');
+  switchProfile(id, '#flix');
+}
+function profGate(manual) {
+  if (manual !== undefined) PGATE.manual = manual;
+  PGATE.open = true;
+  const edit = PGATE.edit;
+  openDlg(
+    `<div id="pgate"><h2>${edit ? t('Manage profiles') : t('Who is watching?')}</h2><div class="profs">${PROFS.list
+      .map(
+        p =>
+          `<button class="prof" data-pf="${p.id}"><span class="pfav" style="background:${p.color}">${edit ? ic('gear') : esc((p.name || '?').charAt(0).toUpperCase())}</span><b>${esc(p.name)}</b><small>${p.kids ? t('Kids') : '&nbsp;'}</small></button>`
+      )
+      .join(
+        ''
+      )}${PROFS.list.length < PROF_MAX ? `<button class="prof" id="pgAdd"><span class="pfav add">${ic('plus')}</span><b>${t('Add profile')}</b><small>&nbsp;</small></button>` : ''}</div><button class="btn" id="pgEd">${edit ? t('Done') : t('Manage profiles')}</button></div>`,
+    'pgate'
+  );
+  const form = id =>
+    leaveKids(() =>
+      profEdit(id, () => {
+        PGATE.edit = false;
+        profGate();
+      })
+    );
+  $$('[data-pf]', dlg).forEach(
+    b =>
+      (b.onclick = () => {
+        const id = b.dataset.pf;
+        if (edit) form(id);
+        else if (id === PROFS.cur) gatePass(id);
+        else leaveKids(() => gatePass(id));
+      })
+  );
+  const add = $('#pgAdd');
+  if (add) add.onclick = () => form(null);
+  $('#pgEd').onclick = () => {
+    if (edit) {
+      PGATE.edit = false;
+      profGate();
+    } else
+      leaveKids(() => {
+        PGATE.edit = true;
+        profGate();
+      });
+  };
+  setTimeout(() => {
+    const f = $(`[data-pf="${PROFS.cur}"]`, dlg);
+    if (f) f.focus();
+  }, 60);
+}
+// back/Esc on the chooser leaves AWFLIX; closing anything opened on top of it (profile form, PIN) returns to it
+dlg.addEventListener('close', () => {
+  if (!PGATE.open || dlg.open) return;
+  if (!$('#pgate', dlg) && S.view === 'flix') return profGate();
+  const manual = PGATE.manual;
+  gateClosed();
+  if (!manual && S.view === 'flix') go('home', true);
+});
+
 Object.assign(PT, {
+  'Manage profiles': 'Gerir perfis',
+  Done: 'Concluído',
   'Who is watching?': 'Quem está a ver?',
   'Add profile': 'Adicionar perfil',
   'Edit profile': 'Editar perfil',

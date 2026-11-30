@@ -204,7 +204,7 @@ function mergeWatch(w) {
 const sameSrc = (a, b) =>
   a.type === b.type &&
   (a.type === 'xtream' ? a.server === b.server && a.user === b.user : (a.url || a.name) === (b.url || b.name));
-function applyBundle(b, mode, pick) {
+function applyBundle(b, mode, pick, sync) {
   C.applying = true;
   try {
     const rs = (b.sources || []).filter(x => !pick || pick.includes(x.id));
@@ -215,7 +215,9 @@ function applyBundle(b, mode, pick) {
       });
     LS.set('ap.sources', S.sources);
     // profiles come with the account: every profile's lists and progress, on every device
-    const pd = profApply(b.profiles, mode) || (profIsMain() ? { favs: b.favs, lists: b.lists, watch: b.watch } : null);
+    const pd =
+      profApply(b.profiles, sync ? 'sync' : mode) ||
+      (profIsMain() ? { favs: b.favs, lists: b.lists, watch: b.watch } : null);
     if (pd) {
       const f = (pd.favs || []).slice();
       if (mode !== 'replace')
@@ -252,13 +254,15 @@ const dirtyK = () => LS.get('ap.dirtyK', {});
 // bring in what other devices saved: progress always merges (newest wins per title);
 // playlists, favourites and lists come from the other device unless they were also changed here
 function integrate(b) {
-  if (!b) return;
+  if (!b || S.switching) return;
   const d = dirtyK();
-  if (!d.sources && !d.favs && !d.lists) applyBundle(b, 'replace');
+  if (!d.sources && !d.favs && !d.lists) applyBundle(b, 'replace', null, true);
   else {
     C.applying = true;
     try {
-      if (typeof profIsMain !== 'function' || profIsMain()) mergeWatch(b.watch);
+      const pd = profApply(b.profiles, 'sync', true);
+      if (profIsMain()) mergeWatch(b.watch);
+      else if (pd) mergeWatch(pd.watch);
     } finally {
       C.applying = false;
     }
@@ -267,10 +271,11 @@ function integrate(b) {
   }
 }
 async function cloudPush() {
-  if (!C.user || !C.sync) return;
+  if (!C.user || !C.sync || S.switching) return;
   const fb = await fbLoad();
   try {
     const r = await readRemote();
+    if (S.switching) return;
     if (r && r.dev !== C.dev && r.t > LS.get('ap.cloudT', 0)) integrate(r.data);
   } catch (e) {}
   const now = Date.now();

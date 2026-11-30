@@ -177,6 +177,7 @@ function tourNext() {
       clearInterval(T.wait);
       return;
     }
+    if (PGATE.open) return; // waits for "Who is watching?"
     const el = !$('#fxIntro') && tourFind(T.steps[T.i][0]);
     if (el) {
       clearInterval(T.wait);

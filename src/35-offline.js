@@ -190,6 +190,7 @@ async function dlOffline(known) {
   await dlSync();
   if (!Object.values(DLS).some(d => d.state === 'ok')) return false;
   S.offShown = true;
+  PGATE.ok = true; // offline: straight to the downloads
   S.flixTab = 'dl';
   go('flix');
   toast(t('No internet. Here is what you downloaded.'));

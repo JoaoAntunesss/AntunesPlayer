@@ -928,3 +928,17 @@ body.tv .ep .epp{position:absolute;left:18px;top:auto;bottom:16px;width:calc(cla
 body.tv .ep.seen .et>span{color:rgba(255,255,255,.7)}
 body.tv .ep:focus-visible,html[data-style] body.tv .ep:focus-visible{outline:0;transform:none;background:rgba(255,255,255,.16);box-shadow:0 0 0 3px #fff}
 .ep .eplot{display:none}
+
+/* "Who is watching?" (AWFLIX) */
+dialog.pgate,html[data-style] dialog.pgate{width:100vw;height:100vh;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;border:0;border-radius:0;background:#0b0b0d;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:24px}
+dialog.pgate[open]{display:flex}
+#pgate{margin:auto;text-align:center;max-width:860px}
+#pgate h2{font:800 clamp(26px,4.5vw,44px) var(--fd);margin:0 0 12px}
+#pgate .profs{gap:clamp(10px,2.4vw,28px);margin:22px 0 30px}
+#pgate .prof{width:clamp(112px,14vw,156px);min-width:0;padding:8px;border:0;color:#aaa;background:transparent;box-shadow:none}
+#pgate .pfav{width:100%;height:auto;aspect-ratio:1;font-size:clamp(40px,6vw,68px);border-radius:12px;border:4px solid transparent}
+#pgate .pfav .i{width:38%;height:38%}
+#pgate .pfav.add{background:#222226;color:#ddd}
+#pgate .prof b{font-weight:600;max-width:100%;overflow-wrap:anywhere;line-height:1.25}
+#pgate .prof:hover,#pgate .prof:focus-visible{color:#fff;outline:0;transform:none}
+#pgate .prof:hover .pfav,#pgate .prof:focus-visible .pfav{border-color:#fff}

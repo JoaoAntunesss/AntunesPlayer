@@ -357,7 +357,7 @@ function renderFlix() {
       lazyRest.splice(0, 8).map(rowHtmlF).join('') + (lazyRest.length ? '<div class="fxmore" id="fxMore"></div>' : '');
   }
   box.innerHTML =
-    `<div class="fxbar"><button class="fxlogo" data-ft="all">AW<span>FLIX</span></button><span class="gap"></span>${tab !== 'mylist' && withArt.length ? `<button class="btn fxsurp" id="fxR" aria-label="${t('Surprise me')}">${ic('shuffle')} <span>${t('Surprise me')}</span></button>` : ''}<button class="ib fxic" id="fxS" aria-label="${t('Search')}">${ic('search')}</button><button class="ib fxic" id="fxH" aria-label="${t('Home')}">${ic('home')}</button></div><nav class="fxtabs">${tabs
+    `<div class="fxbar"><button class="fxlogo" data-ft="all">AW<span>FLIX</span></button><span class="gap"></span>${tab !== 'mylist' && withArt.length ? `<button class="btn fxsurp" id="fxR" aria-label="${t('Surprise me')}">${ic('shuffle')} <span>${t('Surprise me')}</span></button>` : ''}<button class="ib fxic" id="fxS" aria-label="${t('Search')}">${ic('search')}</button><button class="ib fxic" id="fxP" aria-label="${t('Who is watching?')}"><span class="pfav sm" style="background:${profCur().color}">${esc(profCur().name.charAt(0).toUpperCase())}</span></button><button class="ib fxic" id="fxH" aria-label="${t('Home')}">${ic('home')}</button></div><nav class="fxtabs">${tabs
       .filter(x => x[0] !== 'all')
       .map(x => `<button data-ft="${x[0]}" class="${tab === x[0] ? 'on' : ''}">${t(x[1])}</button>`)
       .join(
@@ -370,6 +370,7 @@ function renderFlix() {
   wireItems(box);
   wireCw(box);
   $('#fxS', box).onclick = () => openSearch('flix');
+  $('#fxP', box).onclick = () => profGate(true);
   const fr = $('#fxR', box);
   if (fr) fr.onclick = () => surprise(withArt);
   lazyRows(box);
