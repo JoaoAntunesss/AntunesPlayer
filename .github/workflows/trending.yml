@@ -1,0 +1,26 @@
+name: Trending now
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 6 * * *'   # every day
+  push:
+    branches: [main]
+    paths: ['scripts/trending.py', '.github/workflows/trending.yml']
+permissions:
+  contents: write
+jobs:
+  trending:
+    runs-on: ubuntu-latest
+    env:
+      TMDB_KEY: ${{ secrets.TMDB_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python scripts/trending.py
+      - name: Save data/trending.json
+        run: |
+          git config user.name "João Antunes"
+          git config user.email "j.p.r.n.antunes@gmail.com"
+          git add data/trending.json
+          git diff --cached --quiet || (git commit -m "Em alta agora: lista atualizada" && git pull --rebase -q && git push)

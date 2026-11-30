@@ -276,6 +276,15 @@ function renderFlix() {
         ],
         [t('My list'), favList().filter(c => kinds.includes(c.kind))]
       ];
+    trendLoad();
+    // what everyone is watching this week, and the best of all time (series first, as people ask for them most)
+    for (const k of ['series', 'vod'])
+      if (kinds.includes(k)) {
+        const tr = trendRow(k, all),
+          ac = acclaimedRow(k, all);
+        if (tr) rows.push(tr);
+        if (ac) rows.push(ac);
+      }
     const t10 = byRating.slice(0, 10),
       used = new Set(t10.map(c => c.key));
     const byw = becauseRow(kinds, all);
