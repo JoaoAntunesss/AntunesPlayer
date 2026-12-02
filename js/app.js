@@ -2397,6 +2397,8 @@ Object.assign(PT, {
   Episode: 'Episódio',
   Seasons: 'Temporadas',
   'No details from the provider': 'O fornecedor não enviou detalhes',
+  'Could not reach the provider': 'Não foi possível falar com o fornecedor',
+  'The provider sent no episodes for this series.': 'O fornecedor não enviou episódios desta série.',
   Status: 'Estado',
   'Xtream login': 'Login Xtream'
 });
@@ -3824,22 +3826,67 @@ async function loadDetail(c) {
     renderDetailShell();
     return;
   }
+  const url = (id, ser) =>
+    `${x.base}/player_api.php?username=${x.q(x.s.user)}&password=${x.q(x.s.pass)}&action=${ser ? 'get_series_info&series_id=' + x.q(id) : 'get_vod_info&vod_id=' + x.q(id)}`;
+  // one retry: providers often drop the first request after a while without use
+  const get = async (id, ser) => {
+    try {
+      return await fetchJson(url(id, ser));
+    } catch (e) {
+      await new Promise(r => setTimeout(r, 800));
+      return fetchJson(url(id, ser));
+    }
+  };
+  // some providers answer episodes as a list instead of { season: [...] }
+  const seasonsOf = ep => {
+    if (!ep || typeof ep !== 'object') return {};
+    if (!Array.isArray(ep)) return ep;
+    if (ep.every(Array.isArray))
+      return Object.fromEntries(ep.map((l, i) => [String((l[0] && l[0].season) || i + 1), l]));
+    const o = {};
+    ep.forEach(e => e && (o[String(e.season || 1)] = o[String(e.season || 1)] || []).push(e));
+    return o;
+  };
+  const hasEps = o => Object.values(o).some(l => Array.isArray(l) && l.length);
+  let d = null,
+    err = null;
   try {
-    const d = await fetchJson(
-      `${x.base}/player_api.php?username=${x.q(x.s.user)}&password=${x.q(x.s.pass)}&action=${c.seriesId ? 'get_series_info&series_id=' + x.q(c.seriesId) : 'get_vod_info&vod_id=' + x.q(c.vodId)}`
-    );
-    if (S.detail !== c) return;
-    S.dinfo = d.info || {};
+    d = await get(c.seriesId || c.vodId, !!c.seriesId);
+  } catch (e) {
+    err = e;
+  }
+  // a series with no episodes (or that failed): the playlist often has the same title again
+  // (another quality or language) under another id, so try those before giving up
+  if (c.seriesId && !(d && hasEps(seasonsOf(d.episodes)))) {
+    const k = imdbNorm(c.name);
+    const alts = (S.channels || [])
+      .filter(o => o !== c && o.seriesId && o.seriesId !== c.seriesId && imdbNorm(o.name) === k)
+      .slice(0, 4);
+    for (const o of alts) {
+      if (S.detail !== c) return;
+      try {
+        const a = await get(o.seriesId, true);
+        if (a && hasEps(seasonsOf(a.episodes))) {
+          d = Object.assign({}, a, {
+            info: d && d.info && !Array.isArray(d.info) && Object.keys(d.info).length ? d.info : a.info
+          });
+          err = null;
+          break;
+        }
+      } catch (e) {}
+    }
+  }
+  if (S.detail !== c) return;
+  if (d) {
+    S.dinfo = d.info && !Array.isArray(d.info) ? d.info : {};
     if (S.dinfo.genre && !c.genre && GEN[c.key] !== S.dinfo.genre) {
       GEN[c.key] = S.dinfo.genre;
       saveGen();
     }
-    if (c.seriesId) S.deps = d.episodes || {};
+    if (c.seriesId) S.deps = seasonsOf(d.episodes);
     if (S.dinfo.duration_secs) c.dur = +S.dinfo.duration_secs;
-  } catch (e) {
-    if (S.detail === c) S.dinfo = { err: e.message };
-  }
-  if (S.detail === c && S.view === 'detail') renderDetailShell();
+  } else S.dinfo = { err: (err && err.message) || '?' };
+  if (S.view === 'detail') renderDetailShell();
   if (S.autoResume && S.detail === c) {
     S.autoResume = false;
     const x = c.seriesId ? serResume(c) : null;
@@ -3895,6 +3942,7 @@ function renderDetailShell() {
     <div class="dinfo"><h2>${esc(c.name)}</h2>${chips.length ? `<div class="chips">${chips.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
       ${S.dinfo == null ? `<p class="mut">${t('Loading…')}</p>` : i.plot || i.description ? `<p class="plot">${esc(i.plot || i.description)}</p>` : `<p class="mut">${t('No details from the provider')}</p>`}
       ${i.cast ? `<p class="cast">${esc(i.cast)}</p>` : ''}
+      ${S.dinfo && (i.err || (c.seriesId && !seasons.length)) ? `<p class="mut">${i.err ? t('Could not reach the provider') + ' (' + esc(i.err) + ').' : t('The provider sent no episodes for this series.')}</p><button class="btn" id="dRetry">${t('Try again')}</button>` : ''}
       <div class="dacts">${c.seriesId ? serPlayBtn(c) : `<button class="btn p big" id="dPlay">${ic('play')} ${pos ? t('Resume') + ' ' + fmtT(pos) : t('Watch')}</button>`}${c.seriesId ? '' : `<button class="btn big" id="dSeen">${ic('check')} ${SEEN[c.key] ? t('Watched') : t('Mark as watched')}</button>`}<button class="btn big ${fav ? 'on' : ''}" id="dFav">${ic(fav ? 'starF' : 'star')} ${fav ? t('In favourites') : t('Add favourite')}</button></div>
       ${seasons.length ? `<div class="seas">${seasons.map((s, n) => `<button data-sn="${esc(s)}" class="${n === 0 ? 'on' : ''}">${t('Season')} ${esc(s)}</button>`).join('')}</div><div class="eps" id="eps"></div>` : ''}
     </div></div>`;
@@ -3914,6 +3962,14 @@ function renderDetailShell() {
     sp.onclick = () => {
       const x = serResume(c);
       if (x) enterFsFor(x.ep);
+    };
+  const rt = $('#dRetry');
+  if (rt)
+    rt.onclick = () => {
+      S.dinfo = null;
+      S.deps = null;
+      renderDetailShell();
+      loadDetail(c);
     };
   $('#dFav').onclick = () => {
     toggleFav(c);

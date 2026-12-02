@@ -201,6 +201,8 @@ Object.assign(PT, {
   Episode: 'Episódio',
   Seasons: 'Temporadas',
   'No details from the provider': 'O fornecedor não enviou detalhes',
+  'Could not reach the provider': 'Não foi possível falar com o fornecedor',
+  'The provider sent no episodes for this series.': 'O fornecedor não enviou episódios desta série.',
   Status: 'Estado',
   'Xtream login': 'Login Xtream'
 });
