@@ -215,17 +215,30 @@ Object.assign(PT, {
   'Reality TV': 'Reality shows',
   Genres: 'Géneros'
 });
+// the same genre text repeats across thousands of titles: match the ~20 genre patterns once per distinct text
+const GTXT = new Map();
+function genresOfText(txt) {
+  if (!txt) return [];
+  let r = GTXT.get(txt);
+  if (!r) {
+    r = GENRES.map(g => [g[0], txt.search(g[2])])
+      .filter(x => x[1] > -1)
+      .sort((a, b) => a[1] - b[1])
+      .map(x => x[0]);
+    if (GTXT.size > 50000) GTXT.clear();
+    GTXT.set(txt, r);
+  }
+  return r;
+}
 function genreOf(c) {
-  const txt = c.genre || GEN[c.key] || '',
-    sig = txt + '|' + (c.name || '') + '|' + (c.group || '') + '|' + streamVer;
-  if (c._gs !== sig) {
-    c._gs = sig;
-    c._g = txt
-      ? GENRES.map(g => [g[0], txt.search(g[2])])
-          .filter(x => x[1] > -1)
-          .sort((a, b) => a[1] - b[1])
-          .map(x => x[0])
-      : [];
+  const txt = c.genre || GEN[c.key] || '';
+  // cached per title; checked field by field (no string built per call: this runs inside sorts of thousands of titles)
+  if (c._gt !== txt || c._gn !== c.name || c._gp !== c.group || c._gv !== streamVer) {
+    c._gt = txt;
+    c._gn = c.name;
+    c._gp = c.group;
+    c._gv = streamVer;
+    c._g = genresOfText(txt).slice();
     if (!c._g.includes('xmas') && XMAS_TITLE.test(c.name || '')) c._g.push('xmas');
     if (PLATS) for (const p of platOf(c)) c._g.push(p); // streaming services (31-streaming.js)
   }
@@ -245,6 +258,13 @@ function genreGroups(all) {
 // one row per genre with at least 4 titles, in the order of GENRES (Christmas goes to the end out of season)
 // a film whose main genre is this one comes before films that only have it as a side genre
 const genByMain = id => (a, b) => (genreOf(a).indexOf(id) > 0) - (genreOf(b).indexOf(id) > 0) || genSort(a, b);
+// same order as .sort(genByMain(id)), but each title's flag is worked out once instead of twice per comparison
+function sortByMain(arr, id) {
+  return arr
+    .map(c => [genreOf(c).indexOf(id) > 0 ? 1 : 0, c])
+    .sort((a, b) => a[0] - b[0] || genSort(a[1], b[1]))
+    .map(x => x[1]);
+}
 function genreRows(all, used) {
   const m = genreGroups(all.filter(c => c.logo)),
     ids = GENRES.map(g => g[0]);
@@ -252,7 +272,7 @@ function genreRows(all, used) {
   used = used || new Set();
   return ids
     .map(id => {
-      const list = (m[id] || []).slice().sort(genByMain(id));
+      const list = sortByMain(m[id] || [], id);
       if (list.length < 4) return null;
       return [t(GENRES.find(g => g[0] === id)[1]), pickRow(list, 24, 'g:' + id, used), { gen: id }, list.length];
     })

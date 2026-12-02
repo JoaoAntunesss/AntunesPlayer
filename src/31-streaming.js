@@ -65,12 +65,22 @@ async function streamLoad() {
   if (S.view === 'flix' && box && box.scrollTop < 40) renderFlix();
 }
 // the services a film or series is on (ids from PLATS)
+// many titles share one category name: test the platform patterns once per distinct category
+const PGRP = new Map();
+function platsOfGroup(g) {
+  let r = PGRP.get(g);
+  if (!r) {
+    r = PLATS.filter(p => p[2].test(g)).map(p => p[0]);
+    if (PGRP.size > 20000) PGRP.clear();
+    PGRP.set(g, r);
+  }
+  return r;
+}
 function platOf(c) {
   if (c.kind !== 'vod' && c.kind !== 'series') return [];
-  const sig = streamVer + '|' + (c.group || '') + '|' + c.name;
-  if (c._pls === sig) return c._pl;
+  if (c._plv === streamVer && c._plg === c.group && c._pln === c.name) return c._pl;
   const out = new Set();
-  for (const p of PLATS) if (p[2].test(c.group || '')) out.add(p[0]);
+  for (const p of platsOfGroup(c.group || '')) out.add(p);
   if (STREAMIDX) {
     const ids = STREAMIDX.get(imdbNorm(c.name)),
       y = +((/\b(19|20)\d\d\b/.exec(c.name) || [])[0] || 0),
@@ -82,7 +92,9 @@ function platOf(c) {
         e[3].forEach(p => out.add(p));
       }
   }
-  c._pls = sig;
+  c._plv = streamVer;
+  c._plg = c.group;
+  c._pln = c.name;
   c._pl = [...out];
   return c._pl;
 }

@@ -3,7 +3,18 @@
 var IMDB = null,
   imdbBusy = false,
   IMDBIDX = new Map();
-const imdbNorm = n =>
+// pure function of the title, used for every title on every catalogue render: remember the results
+const NORMC = new Map();
+const imdbNorm = n => {
+  let r = NORMC.get(n);
+  if (r === undefined) {
+    r = imdbNorm0(n);
+    if (NORMC.size > 300000) NORMC.clear();
+    NORMC.set(n, r);
+  }
+  return r;
+};
+const imdbNorm0 = n =>
   cleanTitle(n)
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

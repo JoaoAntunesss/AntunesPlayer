@@ -276,7 +276,8 @@ function wireItems(box) {
       } else openDetail(it);
     };
     r.onkeydown = e => {
-      if (e.key === 'Enter') {
+      // OK on the card's own buttons (ⓘ / ⋯ in "Continue watching") must press that button, not open the card
+      if (e.key === 'Enter' && e.target === r) {
         e.preventDefault();
         r.click();
       }

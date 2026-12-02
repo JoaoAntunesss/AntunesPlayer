@@ -3362,7 +3362,8 @@ function wireItems(box) {
       } else openDetail(it);
     };
     r.onkeydown = e => {
-      if (e.key === 'Enter') {
+      // OK on the card's own buttons (ⓘ / ⋯ in "Continue watching") must press that button, not open the card
+      if (e.key === 'Enter' && e.target === r) {
         e.preventDefault();
         r.click();
       }
@@ -4616,11 +4617,55 @@ function spatial(k, scope) {
     settingsNav(k, document.activeElement)
   )
     return true;
-  const cur = document.activeElement,
-    els = $$('button, [tabindex="0"], input, select', scope || document).filter(el => {
+  const cur0 = document.activeElement;
+  // A card with its own buttons inside (Continue watching: "i" and "⋯"): ▼ goes into the buttons, ▲ goes back to the card.
+  // The buttons sit inside the card's box, so the search below (only things past the card's edge) could never reach them.
+  if (cur0 && cur0 !== document.body && (k === 'ArrowDown' || k === 'ArrowUp')) {
+    const usable = el => !el.disabled && el.getClientRects().length > 0;
+    if (k === 'ArrowDown' && cur0.matches('[tabindex="0"]')) {
+      const inner = $$('button', cur0).filter(usable)[0];
+      if (inner) {
+        inner.focus({ preventScroll: true });
+        return true;
+      }
+    }
+    if (k === 'ArrowUp' && cur0.parentElement) {
+      const card = cur0.parentElement.closest('[tabindex="0"]');
+      if (card && usable(card) && !card.matches('dialog, .view')) {
+        card.focus({ preventScroll: true });
+        return true;
+      }
+    }
+  }
+  // Only look where the next stop can be: the same screen, and rows near the one we are in. On a big catalogue this
+  // means measuring a few dozen buttons per key press instead of hundreds, which is what made weak TV boxes stutter.
+  let root = scope || document;
+  if (!scope && !fsOn && cur0 && cur0.closest) {
+    const vw = cur0.closest('.view');
+    if (vw) root = vw;
+  }
+  const band = cur0 && cur0 !== document.body && cur0.getBoundingClientRect ? cur0.getBoundingClientRect() : null,
+    rowOf = el => el.closest('.hrow, .hero, .rail'),
+    rowSeen = new Map(),
+    nearRow = el => {
+      if (!band) return true;
+      const row = rowOf(el);
+      if (!row) return true;
+      let ok = rowSeen.get(row);
+      if (ok === undefined) {
+        const r = row.getBoundingClientRect();
+        ok = r.bottom > band.top - innerHeight * 1.5 && r.top < band.bottom + innerHeight * 1.5;
+        rowSeen.set(row, ok);
+      }
+      return ok;
+    };
+  const extra = root !== document && !scope ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el)) : [];
+  const cur = cur0,
+    els = $$('button, [tabindex="0"], input, select', root).concat(extra).filter(el => {
       if (el.disabled || el.closest('[hidden]')) return false;
       if (!scope && dlg.contains(el)) return false;
       if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand')) return false;
+      if (!scope && !nearRow(el)) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
@@ -6085,17 +6130,30 @@ Object.assign(PT, {
   'Reality TV': 'Reality shows',
   Genres: 'Géneros'
 });
+// the same genre text repeats across thousands of titles: match the ~20 genre patterns once per distinct text
+const GTXT = new Map();
+function genresOfText(txt) {
+  if (!txt) return [];
+  let r = GTXT.get(txt);
+  if (!r) {
+    r = GENRES.map(g => [g[0], txt.search(g[2])])
+      .filter(x => x[1] > -1)
+      .sort((a, b) => a[1] - b[1])
+      .map(x => x[0]);
+    if (GTXT.size > 50000) GTXT.clear();
+    GTXT.set(txt, r);
+  }
+  return r;
+}
 function genreOf(c) {
-  const txt = c.genre || GEN[c.key] || '',
-    sig = txt + '|' + (c.name || '') + '|' + (c.group || '') + '|' + streamVer;
-  if (c._gs !== sig) {
-    c._gs = sig;
-    c._g = txt
-      ? GENRES.map(g => [g[0], txt.search(g[2])])
-          .filter(x => x[1] > -1)
-          .sort((a, b) => a[1] - b[1])
-          .map(x => x[0])
-      : [];
+  const txt = c.genre || GEN[c.key] || '';
+  // cached per title; checked field by field (no string built per call: this runs inside sorts of thousands of titles)
+  if (c._gt !== txt || c._gn !== c.name || c._gp !== c.group || c._gv !== streamVer) {
+    c._gt = txt;
+    c._gn = c.name;
+    c._gp = c.group;
+    c._gv = streamVer;
+    c._g = genresOfText(txt).slice();
     if (!c._g.includes('xmas') && XMAS_TITLE.test(c.name || '')) c._g.push('xmas');
     if (PLATS) for (const p of platOf(c)) c._g.push(p); // streaming services (31-streaming.js)
   }
@@ -6115,6 +6173,13 @@ function genreGroups(all) {
 // one row per genre with at least 4 titles, in the order of GENRES (Christmas goes to the end out of season)
 // a film whose main genre is this one comes before films that only have it as a side genre
 const genByMain = id => (a, b) => (genreOf(a).indexOf(id) > 0) - (genreOf(b).indexOf(id) > 0) || genSort(a, b);
+// same order as .sort(genByMain(id)), but each title's flag is worked out once instead of twice per comparison
+function sortByMain(arr, id) {
+  return arr
+    .map(c => [genreOf(c).indexOf(id) > 0 ? 1 : 0, c])
+    .sort((a, b) => a[0] - b[0] || genSort(a[1], b[1]))
+    .map(x => x[1]);
+}
 function genreRows(all, used) {
   const m = genreGroups(all.filter(c => c.logo)),
     ids = GENRES.map(g => g[0]);
@@ -6122,7 +6187,7 @@ function genreRows(all, used) {
   used = used || new Set();
   return ids
     .map(id => {
-      const list = (m[id] || []).slice().sort(genByMain(id));
+      const list = sortByMain(m[id] || [], id);
       if (list.length < 4) return null;
       return [t(GENRES.find(g => g[0] === id)[1]), pickRow(list, 24, 'g:' + id, used), { gen: id }, list.length];
     })
@@ -6933,7 +6998,18 @@ addEventListener(
 var IMDB = null,
   imdbBusy = false,
   IMDBIDX = new Map();
-const imdbNorm = n =>
+// pure function of the title, used for every title on every catalogue render: remember the results
+const NORMC = new Map();
+const imdbNorm = n => {
+  let r = NORMC.get(n);
+  if (r === undefined) {
+    r = imdbNorm0(n);
+    if (NORMC.size > 300000) NORMC.clear();
+    NORMC.set(n, r);
+  }
+  return r;
+};
+const imdbNorm0 = n =>
   cleanTitle(n)
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -9933,12 +10009,22 @@ async function streamLoad() {
   if (S.view === 'flix' && box && box.scrollTop < 40) renderFlix();
 }
 // the services a film or series is on (ids from PLATS)
+// many titles share one category name: test the platform patterns once per distinct category
+const PGRP = new Map();
+function platsOfGroup(g) {
+  let r = PGRP.get(g);
+  if (!r) {
+    r = PLATS.filter(p => p[2].test(g)).map(p => p[0]);
+    if (PGRP.size > 20000) PGRP.clear();
+    PGRP.set(g, r);
+  }
+  return r;
+}
 function platOf(c) {
   if (c.kind !== 'vod' && c.kind !== 'series') return [];
-  const sig = streamVer + '|' + (c.group || '') + '|' + c.name;
-  if (c._pls === sig) return c._pl;
+  if (c._plv === streamVer && c._plg === c.group && c._pln === c.name) return c._pl;
   const out = new Set();
-  for (const p of PLATS) if (p[2].test(c.group || '')) out.add(p[0]);
+  for (const p of platsOfGroup(c.group || '')) out.add(p);
   if (STREAMIDX) {
     const ids = STREAMIDX.get(imdbNorm(c.name)),
       y = +((/\b(19|20)\d\d\b/.exec(c.name) || [])[0] || 0),
@@ -9950,7 +10036,9 @@ function platOf(c) {
         e[3].forEach(p => out.add(p));
       }
   }
-  c._pls = sig;
+  c._plv = streamVer;
+  c._plg = c.group;
+  c._pln = c.name;
   c._pl = [...out];
   return c._pl;
 }

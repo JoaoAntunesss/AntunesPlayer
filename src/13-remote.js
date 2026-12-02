@@ -140,11 +140,55 @@ function spatial(k, scope) {
     settingsNav(k, document.activeElement)
   )
     return true;
-  const cur = document.activeElement,
-    els = $$('button, [tabindex="0"], input, select', scope || document).filter(el => {
+  const cur0 = document.activeElement;
+  // A card with its own buttons inside (Continue watching: "i" and "⋯"): ▼ goes into the buttons, ▲ goes back to the card.
+  // The buttons sit inside the card's box, so the search below (only things past the card's edge) could never reach them.
+  if (cur0 && cur0 !== document.body && (k === 'ArrowDown' || k === 'ArrowUp')) {
+    const usable = el => !el.disabled && el.getClientRects().length > 0;
+    if (k === 'ArrowDown' && cur0.matches('[tabindex="0"]')) {
+      const inner = $$('button', cur0).filter(usable)[0];
+      if (inner) {
+        inner.focus({ preventScroll: true });
+        return true;
+      }
+    }
+    if (k === 'ArrowUp' && cur0.parentElement) {
+      const card = cur0.parentElement.closest('[tabindex="0"]');
+      if (card && usable(card) && !card.matches('dialog, .view')) {
+        card.focus({ preventScroll: true });
+        return true;
+      }
+    }
+  }
+  // Only look where the next stop can be: the same screen, and rows near the one we are in. On a big catalogue this
+  // means measuring a few dozen buttons per key press instead of hundreds, which is what made weak TV boxes stutter.
+  let root = scope || document;
+  if (!scope && !fsOn && cur0 && cur0.closest) {
+    const vw = cur0.closest('.view');
+    if (vw) root = vw;
+  }
+  const band = cur0 && cur0 !== document.body && cur0.getBoundingClientRect ? cur0.getBoundingClientRect() : null,
+    rowOf = el => el.closest('.hrow, .hero, .rail'),
+    rowSeen = new Map(),
+    nearRow = el => {
+      if (!band) return true;
+      const row = rowOf(el);
+      if (!row) return true;
+      let ok = rowSeen.get(row);
+      if (ok === undefined) {
+        const r = row.getBoundingClientRect();
+        ok = r.bottom > band.top - innerHeight * 1.5 && r.top < band.bottom + innerHeight * 1.5;
+        rowSeen.set(row, ok);
+      }
+      return ok;
+    };
+  const extra = root !== document && !scope ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el)) : [];
+  const cur = cur0,
+    els = $$('button, [tabindex="0"], input, select', root).concat(extra).filter(el => {
       if (el.disabled || el.closest('[hidden]')) return false;
       if (!scope && dlg.contains(el)) return false;
       if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand')) return false;
+      if (!scope && !nearRow(el)) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
