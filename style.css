@@ -942,3 +942,6 @@ dialog.pgate[open]{display:flex}
 #pgate .prof b{font-weight:600;max-width:100%;overflow-wrap:anywhere;line-height:1.25}
 #pgate .prof:hover,#pgate .prof:focus-visible{color:#fff;outline:0;transform:none}
 #pgate .prof:hover .pfav,#pgate .prof:focus-visible .pfav{border-color:#fff}
+
+/* no ecrã inteiro (e multiecrã) a barra lateral da TV some sempre */
+body.fsOn #bnav,body.mvOn #bnav,body.tv.fsOn #bnav,body.tv.mvOn #bnav{display:none!important}
