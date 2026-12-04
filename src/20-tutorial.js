@@ -8,7 +8,7 @@ Object.assign(PT, {
   of: 'de',
   'Start here': 'Começa aqui',
   'Choose how to add your channels: your Xtream login, a playlist link, or the demo channels to look around.':
-    'Escolhe como juntar os teus canais: o login Xtream, o link de uma lista ou os canais de demonstração para experimentar.',
+    'Começa aqui: escolhe a opção que corresponde à forma como o fornecedor te enviou os dados. Se não souberes, escolhe colar a mensagem.',
   'Your films and series': 'Os teus filmes e séries',
   'AWFLIX puts all your films and series together, like Netflix. Tap it.':
     'O AWFLIX junta todos os teus filmes e séries, como na Netflix. Toca aqui.',

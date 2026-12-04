@@ -102,15 +102,34 @@ function contList() {
 }
 const TRACE =
   '<svg class="trace" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMin slice" aria-hidden="true"><g><path d="M120 58H230l26 26H400"/><path d="M120 72h70l18 18v40l22 22H400"/><path d="M300 0v40l20 20h80"/><path d="M340 300v-60l-24-24h-40l-20-20v-30"/><circle cx="256" cy="84" r="4"/><circle cx="230" cy="152" r="4"/><circle cx="256" cy="166" r="4"/></g><path class="pulse" d="M120 58H230l26 26H400"/><path class="pulse p2" d="M120 72h70l18 18v40l22 22H400"/></svg>';
+Object.assign(PT, {
+  'How did your provider send you the details?': 'Como é que o fornecedor te enviou os dados?',
+  'A server, a username and a password': 'Um servidor, um utilizador e uma palavra-passe',
+  'Also called an Xtream login': 'Também se chama login Xtream',
+  'A link': 'Um link',
+  'It ends in .m3u or .m3u8, or has get.php in it': 'Acaba em .m3u ou .m3u8, ou tem get.php no meio',
+  'I have the message, I just want to paste it': 'Tenho a mensagem, só quero colá-la',
+  'AWplayer finds the details in it': 'O AWplayer encontra os dados lá dentro',
+  "I don't have one yet": 'Ainda não tenho',
+  'Look around with free demo channels': 'Experimenta com canais de demonstração gratuitos',
+  'Typing with the remote is slow: sign in with a code and add the list on your phone.':
+    'Escrever com o comando é lento: entra com um código e adiciona a lista no telemóvel.'
+});
 function renderHome() {
   const box = $('#vHome');
   if (!S.sources.length) {
     box.innerHTML = `<div class="welcome"><div class="wmark">${ic('tv')}</div><h2>${t('Welcome to AWplayer')}</h2><p>${t('AWplayer plays the streams you give it — it comes with no channels. Add your own playlist, or look around with free test streams.')}</p>
-    <div class="wacts"><button class="btn p big" id="wX">${ic('user')} ${t('Xtream login')}</button><button class="btn big" id="wU">${ic('plus')} ${t('Add a playlist')}</button><button class="btn big ghost" id="wD">${ic('play')} ${t('Try demo channels')}</button><button class="btn big ghost" id="wS">${ic('gear')} ${t('Settings')}</button></div>${C.user ? `<p class="mut">${ic('user')} ${t('Signed in as')} <b>${esc(C.user.email || '')}</b> · ${t('Synced')}. ${t('Playlists you add here are saved to your account.')}</p>` : `<div class="wacts"><button class="btn big" id="wG">${ic('user')} ${t('Sign in with Google')}</button><button class="btn big ghost" id="wM">${ic('user')} ${t('Sign in with email')}</button><button class="btn big ghost" id="wC">${ic('tv')} ${t('Sign in with a code (TV)')}</button></div><p class="mut">${t('Your playlists are already in your Google account. Sign in to get them back.')}</p>`}</div>`;
+    <h3 class="wq">${t('How did your provider send you the details?')}</h3>
+    <div class="wacts wchoose"><button class="btn big wopt" id="wX">${ic('user')}<span><b>${t('A server, a username and a password')}</b><small>${t('Also called an Xtream login')}</small></span></button><button class="btn big wopt" id="wU">${ic('plus')}<span><b>${t('A link')}</b><small>${t('It ends in .m3u or .m3u8, or has get.php in it')}</small></span></button><button class="btn big wopt" id="wP">${ic('stack')}<span><b>${t('I have the message, I just want to paste it')}</b><small>${t('AWplayer finds the details in it')}</small></span></button><button class="btn big wopt ghost" id="wD">${ic('play')}<span><b>${t("I don't have one yet")}</b><small>${t('Look around with free demo channels')}</small></span></button></div>${S.set.tv && !C.user ? `<p class="mut whint">${ic('tv')} ${t('Typing with the remote is slow: sign in with a code and add the list on your phone.')}</p>` : ''}<div class="wacts wsmall"><button class="btn ghost" id="wS">${ic('gear')} ${t('Settings')}</button></div>${C.user ? `<p class="mut">${ic('user')} ${t('Signed in as')} <b>${esc(C.user.email || '')}</b> · ${t('Synced')}. ${t('Playlists you add here are saved to your account.')}</p>` : `<div class="wacts"><button class="btn big" id="wG">${ic('user')} ${t('Sign in with Google')}</button><button class="btn big ghost" id="wM">${ic('user')} ${t('Sign in with email')}</button><button class="btn big ghost" id="wC">${ic('tv')} ${t('Sign in with a code (TV)')}</button></div><p class="mut">${t('Your playlists are already in your Google account. Sign in to get them back.')}</p>`}</div>`;
     tourMaybe('welcome');
     $('#wX').onclick = () => addDialog('xt');
     $('#wU').onclick = () => addDialog('url');
     $('#wD').onclick = addDemo;
+    $('#wP').onclick = () => {
+      addDialog('xt');
+      $('#pBox').hidden = false;
+      $('#pText').focus();
+    };
     $('#wS').onclick = settingsDialog;
     if ($('#wG')) {
       $('#wG').onclick = signInFlow;

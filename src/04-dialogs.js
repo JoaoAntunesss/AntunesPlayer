@@ -22,19 +22,111 @@ async function addSource(src) {
     /* keep pasted text so it can be refreshed offline */
   }
 }
-function addDialog(tab0) {
+/* ---------- guided "add your channels": hints under each field, paste the provider's message, test before saving ---------- */
+Object.assign(PT, {
+  "Paste your provider's message": 'Colar a mensagem do fornecedor',
+  "Paste here the email or WhatsApp message with your details. AWplayer finds the server, the username and the password.":
+    'Cola aqui o email ou a mensagem de WhatsApp com os teus dados. O AWplayer encontra o servidor, o utilizador e a palavra-passe.',
+  'Read the message': 'Ler a mensagem',
+  'Details found. Check them and tap Add.': 'Dados encontrados. Confirma e toca em Adicionar.',
+  'No login or link found in that message. Fill in the fields by hand.':
+    'Não encontrei login nem link nessa mensagem. Preenche os campos à mão.',
+  'Any name, so you know which list this is.': 'Um nome à tua escolha, para saberes que lista é.',
+  'The address your provider gave you, with http:// and the port, e.g. http://example.com:8080':
+    'O endereço que o fornecedor te deu, com http:// e a porta, por exemplo http://exemplo.com:8080',
+  'Exactly as in the message: capitals and small letters count.':
+    'Exatamente como vem na mensagem: maiúsculas e minúsculas contam.',
+  'The link usually ends in .m3u, .m3u8 or has get.php in it.':
+    'O link costuma acabar em .m3u ou .m3u8, ou ter get.php no meio.',
+  'Leave empty if you don\'t have one: the guide usually comes with the login.':
+    'Deixa vazio se não tiveres: o guia costuma vir com o login.',
+  'Checking your details…': 'A verificar os teus dados…',
+  'The username or password is wrong. Check them in the message from your provider.':
+    'O utilizador ou a palavra-passe estão errados. Confirma na mensagem do fornecedor.',
+  'This account has expired or is blocked. Talk to your provider.':
+    'Esta conta expirou ou está bloqueada. Fala com o fornecedor.',
+  "The server isn't answering. Check the address and the port, or try again later.":
+    'O servidor não responde. Confirma o endereço e a porta, ou tenta mais tarde.',
+  "That link doesn't open a channel list. Check that you copied the whole link.":
+    'Esse link não abre uma lista de canais. Confirma que copiaste o link inteiro.',
+  'Add anyway': 'Adicionar mesmo assim'
+});
+// finds a login or a playlist link in a message pasted from the provider
+function parseProviderMsg(txt) {
+  const s = String(txt || '').replace(/\r/g, '');
+  const urls = (s.match(/https?:\/\/[^\s<>"']+/gi) || []).map(u => u.replace(/[),.;]+$/, ''));
+  for (const u of urls) {
+    try {
+      const x = new URL(u),
+        us = x.searchParams.get('username'),
+        pw = x.searchParams.get('password');
+      if (us && pw) return { type: 'xt', server: x.origin, user: us, pass: pw };
+    } catch (e) {}
+  }
+  const val = re => {
+    const m = s.match(re);
+    return m ? m[1].trim() : '';
+  };
+  const user = val(/(?:user(?:name)?|utilizador|usu[aá]rio|login)\s*[:=]\s*([^\s|,;]+)/i),
+    pass = val(/(?:pass(?:word)?|senha|palavra[- ]passe|pwd)\s*[:=]\s*([^\s|,;]+)/i);
+  let server = val(/(?:server|servidor|host|url|portal|dns)\s*[:=]\s*(https?:\/\/[^\s|,;]+|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?)/i);
+  if (!server && user) server = (urls.find(u => !/\.m3u8?(\?|$)/i.test(u)) || '').replace(/\/+$/, '');
+  if (server && !/^https?:\/\//i.test(server)) server = 'http://' + server;
+  if (server && user) {
+    try {
+      server = new URL(server).origin;
+    } catch (e) {}
+    return { type: 'xt', server, user, pass };
+  }
+  const pl = urls.find(u => /\.m3u8?(\?|$)|get\.php|playlist/i.test(u));
+  return pl ? { type: 'url', url: pl } : null;
+}
+// tries the details before saving, so a typo gets a clear message instead of an empty list
+async function testSource(src) {
+  try {
+    if (src.type === 'xtream') {
+      const base = src.server.replace(/\/+$/, '');
+      const d = await fetchJson(
+        `${base}/player_api.php?username=${encodeURIComponent(src.user)}&password=${encodeURIComponent(src.pass)}`
+      );
+      const u = d && d.user_info;
+      if (!u || +u.auth === 0) return t('The username or password is wrong. Check them in the message from your provider.');
+      if (u.status && !/^active$/i.test(u.status))
+        return t('This account has expired or is blocked. Talk to your provider.');
+      return '';
+    }
+    const txt = await fetchText(src.url, true);
+    return /#EXTM3U|#EXTINF/i.test(txt.slice(0, 20000))
+      ? ''
+      : t("That link doesn't open a channel list. Check that you copied the whole link.");
+  } catch (e) {
+    if (/HTTP (401|403)/.test(e.message))
+      return t('The username or password is wrong. Check them in the message from your provider.');
+    return t("The server isn't answering. Check the address and the port, or try again later.");
+  }
+}
+function addDialog(tab0, pre) {
   let tab = tab0 || 'url';
-  const draw = () => {
+  const hint = k => `<small class="mut fhint">${t(k)}</small>`;
+  const draw = (fill, note) => {
     openDlg(
-      `<h2>${t('Add playlist')}</h2><div class="tabs"><button data-t="url" class="${tab === 'url' ? 'on' : ''}">${t('Playlist link (M3U / M3U8)').split(' (')[0]}</button><button data-t="text" class="${tab === 'text' ? 'on' : ''}">${t('Paste or upload')}</button><button data-t="xt" class="${tab === 'xt' ? 'on' : ''}">${t('Xtream login')}</button></div>
-    <label>${t('Name')}</label><input id="aName" placeholder="My TV">` +
+      `<h2>${t('Add playlist')}</h2><button class="btn pastebtn" id="aPaste">${ic('plus')} ${t("Paste your provider's message")}</button><div id="pBox" hidden><p class="mut">${t("Paste here the email or WhatsApp message with your details. AWplayer finds the server, the username and the password.")}</p><textarea id="pText" rows="4"></textarea><div class="row" style="justify-content:flex-start"><button class="btn p" id="pRead">${t('Read the message')}</button></div></div>${note ? `<p class="fnote ${note[0]}">${esc(note[1])}</p>` : ''}<div class="tabs"><button data-t="url" class="${tab === 'url' ? 'on' : ''}">${t('Playlist link (M3U / M3U8)').split(' (')[0]}</button><button data-t="text" class="${tab === 'text' ? 'on' : ''}">${t('Paste or upload')}</button><button data-t="xt" class="${tab === 'xt' ? 'on' : ''}">${t('Xtream login')}</button></div>
+    <label>${t('Name')}</label><input id="aName" placeholder="My TV">${hint('Any name, so you know which list this is.')}` +
         (tab === 'url'
-          ? `<label>${t('Playlist link (M3U / M3U8)')}</label><input id="aUrl" type="url" placeholder="https://…/playlist.m3u8">`
+          ? `<label>${t('Playlist link (M3U / M3U8)')}</label><input id="aUrl" type="url" placeholder="https://…/playlist.m3u8">${hint('The link usually ends in .m3u, .m3u8 or has get.php in it.')}`
           : tab === 'text'
             ? `<label>${t('Playlist text')}</label><textarea id="aText" rows="5" placeholder="#EXTM3U …"></textarea><label>${t('or choose a file')}</label><input id="aFile" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl">`
-            : `<label>${t('Server (with http/https)')}</label><input id="xS" placeholder="http://server:8080"><label>${t('Username')}</label><input id="xU" autocomplete="off"><label>${t('Password')}</label><input id="xP" type="password" autocomplete="off">`) +
-        `<label>${t('TV guide link (XMLTV, optional)')}</label><input id="aEpg" type="url" placeholder="https://…/guide.xml">${NATIVE ? `<label>${t('User-Agent (optional, some providers need it)')}</label><input id="aUA" placeholder="VLC/3.0.20 LibVLC/3.0.20" autocomplete="off">` : ''}<div class="row"><button class="btn" id="aCancel">${t('Cancel')}</button><button class="btn p" id="aOk">${t('Add')}</button></div>`
+            : `<label>${t('Server (with http/https)')}</label><input id="xS" placeholder="http://server:8080">${hint('The address your provider gave you, with http:// and the port, e.g. http://example.com:8080')}<label>${t('Username')}</label><input id="xU" autocomplete="off">${hint('Exactly as in the message: capitals and small letters count.')}<label>${t('Password')}</label><input id="xP" type="password" autocomplete="off">`) +
+        `<label>${t('TV guide link (XMLTV, optional)')}</label><input id="aEpg" type="url" placeholder="https://…/guide.xml">${hint("Leave empty if you don't have one: the guide usually comes with the login.")}${NATIVE ? `<label>${t('User-Agent (optional, some providers need it)')}</label><input id="aUA" placeholder="VLC/3.0.20 LibVLC/3.0.20" autocomplete="off">` : ''}<div class="row"><button class="btn" id="aCancel">${t('Cancel')}</button><button class="btn p" id="aOk">${t('Add')}</button></div>`
     );
+    if (fill) {
+      if (fill.type === 'xt' && $('#xS')) {
+        $('#xS').value = fill.server || '';
+        $('#xU').value = fill.user || '';
+        $('#xP').value = fill.pass || '';
+      }
+      if (fill.type === 'url' && $('#aUrl')) $('#aUrl').value = fill.url || '';
+    }
     $$('.tabs button', dlg).forEach(
       b =>
         (b.onclick = () => {
@@ -42,18 +134,33 @@ function addDialog(tab0) {
           draw();
         })
     );
+    $('#aPaste').onclick = () => {
+      $('#pBox').hidden = !$('#pBox').hidden;
+      if (!$('#pBox').hidden) $('#pText').focus();
+    };
+    $('#pRead').onclick = () => {
+      const r = parseProviderMsg($('#pText').value);
+      if (!r) {
+        draw(null, ['bad', t('No login or link found in that message. Fill in the fields by hand.')]);
+        return;
+      }
+      tab = r.type;
+      draw(r, ['ok', t('Details found. Check them and tap Add.')]);
+    };
     $('#aCancel').onclick = () => dlg.close();
+    let forced = false;
     $('#aOk').onclick = async () => {
       const name = ($('#aName').value || '').trim() || 'My TV',
         epg = ($('#aEpg').value || '').trim(),
         ua = $('#aUA') ? $('#aUA').value.trim() : '';
+      let src;
       if (tab === 'url') {
         const u = ($('#aUrl').value || '').trim();
         if (!/^https?:\/\//i.test(u)) {
           toast(t('Fill in the fields'));
           return;
         }
-        addSource({ name, type: 'm3u', url: u, epg, ua });
+        src = { name, type: 'm3u', url: u, epg, ua };
       } else if (tab === 'text') {
         let txt = $('#aText').value,
           f = $('#aFile').files[0];
@@ -63,19 +170,43 @@ function addDialog(tab0) {
           return;
         }
         addSource({ name, type: 'm3u', text: txt, epg, ua });
+        return;
       } else {
-        const server = $('#xS').value.trim(),
-          user = $('#xU').value.trim(),
+        let server = $('#xS').value.trim();
+        const user = $('#xU').value.trim(),
           pass = $('#xP').value;
-        if (!/^https?:\/\//i.test(server) || !user) {
+        if (server && !/^https?:\/\//i.test(server)) server = 'http://' + server;
+        if (!/^https?:\/\/\S+/i.test(server) || !user) {
           toast(t('Fill in the fields'));
           return;
         }
-        addSource({ name, type: 'xtream', server, user, pass, epg, ua });
+        src = { name, type: 'xtream', server, user, pass, epg, ua };
       }
+      if (!forced) {
+        const ok = $('#aOk');
+        ok.disabled = true;
+        ok.textContent = t('Checking your details…');
+        const err = await testSource(src);
+        if (!dlg.open) return;
+        ok.disabled = false;
+        if (err) {
+          let n = $('.fnote', dlg);
+          if (!n) {
+            n = document.createElement('p');
+            $('.tabs', dlg).before(n);
+          }
+          n.className = 'fnote bad';
+          n.textContent = err;
+          ok.textContent = t('Add anyway');
+          forced = true;
+          n.scrollIntoView({ block: 'nearest' });
+          return;
+        }
+      }
+      addSource(src);
     };
   };
-  draw();
+  draw(pre, pre ? ['ok', t('Details found. Check them and tap Add.')] : null);
 }
 /* settings split into tabs (built from the same controls, so every option keeps working) */
 Object.assign(PT, {
