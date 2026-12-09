@@ -1580,7 +1580,7 @@ async function addSource(src) {
 /* ---------- guided "add your channels": hints under each field, paste the provider's message, test before saving ---------- */
 Object.assign(PT, {
   "Paste your provider's message": 'Colar a mensagem do fornecedor',
-  "Paste here the email or WhatsApp message with your details. AWplayer finds the server, the username and the password.":
+  'Paste here the email or WhatsApp message with your details. AWplayer finds the server, the username and the password.':
     'Cola aqui o email ou a mensagem de WhatsApp com os teus dados. O AWplayer encontra o servidor, o utilizador e a palavra-passe.',
   'Read the message': 'Ler a mensagem',
   'Details found. Check them and tap Add.': 'Dados encontrados. Confirma e toca em Adicionar.',
@@ -1593,7 +1593,7 @@ Object.assign(PT, {
     'Exatamente como vem na mensagem: maiúsculas e minúsculas contam.',
   'The link usually ends in .m3u, .m3u8 or has get.php in it.':
     'O link costuma acabar em .m3u ou .m3u8, ou ter get.php no meio.',
-  'Leave empty if you don\'t have one: the guide usually comes with the login.':
+  "Leave empty if you don't have one: the guide usually comes with the login.":
     'Deixa vazio se não tiveres: o guia costuma vir com o login.',
   'Checking your details…': 'A verificar os teus dados…',
   'The username or password is wrong. Check them in the message from your provider.':
@@ -1624,7 +1624,9 @@ function parseProviderMsg(txt) {
   };
   const user = val(/(?:user(?:name)?|utilizador|usu[aá]rio|login)\s*[:=]\s*([^\s|,;]+)/i),
     pass = val(/(?:pass(?:word)?|senha|palavra[- ]passe|pwd)\s*[:=]\s*([^\s|,;]+)/i);
-  let server = val(/(?:server|servidor|host|url|portal|dns)\s*[:=]\s*(https?:\/\/[^\s|,;]+|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?)/i);
+  let server = val(
+    /(?:server|servidor|host|url|portal|dns)\s*[:=]\s*(https?:\/\/[^\s|,;]+|[a-z0-9.-]+\.[a-z]{2,}(?::\d+)?)/i
+  );
   if (!server && user) server = (urls.find(u => !/\.m3u8?(\?|$)/i.test(u)) || '').replace(/\/+$/, '');
   if (server && !/^https?:\/\//i.test(server)) server = 'http://' + server;
   if (server && user) {
@@ -1645,7 +1647,8 @@ async function testSource(src) {
         `${base}/player_api.php?username=${encodeURIComponent(src.user)}&password=${encodeURIComponent(src.pass)}`
       );
       const u = d && d.user_info;
-      if (!u || +u.auth === 0) return t('The username or password is wrong. Check them in the message from your provider.');
+      if (!u || +u.auth === 0)
+        return t('The username or password is wrong. Check them in the message from your provider.');
       if (u.status && !/^active$/i.test(u.status))
         return t('This account has expired or is blocked. Talk to your provider.');
       return '';
@@ -1665,7 +1668,7 @@ function addDialog(tab0, pre) {
   const hint = k => `<small class="mut fhint">${t(k)}</small>`;
   const draw = (fill, note) => {
     openDlg(
-      `<h2>${t('Add playlist')}</h2><button class="btn pastebtn" id="aPaste">${ic('plus')} ${t("Paste your provider's message")}</button><div id="pBox" hidden><p class="mut">${t("Paste here the email or WhatsApp message with your details. AWplayer finds the server, the username and the password.")}</p><textarea id="pText" rows="4"></textarea><div class="row" style="justify-content:flex-start"><button class="btn p" id="pRead">${t('Read the message')}</button></div></div>${note ? `<p class="fnote ${note[0]}">${esc(note[1])}</p>` : ''}<div class="tabs"><button data-t="url" class="${tab === 'url' ? 'on' : ''}">${t('Playlist link (M3U / M3U8)').split(' (')[0]}</button><button data-t="text" class="${tab === 'text' ? 'on' : ''}">${t('Paste or upload')}</button><button data-t="xt" class="${tab === 'xt' ? 'on' : ''}">${t('Xtream login')}</button></div>
+      `<h2>${t('Add playlist')}</h2><button class="btn pastebtn" id="aPaste">${ic('plus')} ${t("Paste your provider's message")}</button><div id="pBox" hidden><p class="mut">${t('Paste here the email or WhatsApp message with your details. AWplayer finds the server, the username and the password.')}</p><textarea id="pText" rows="4"></textarea><div class="row" style="justify-content:flex-start"><button class="btn p" id="pRead">${t('Read the message')}</button></div></div>${note ? `<p class="fnote ${note[0]}">${esc(note[1])}</p>` : ''}<div class="tabs"><button data-t="url" class="${tab === 'url' ? 'on' : ''}">${t('Playlist link (M3U / M3U8)').split(' (')[0]}</button><button data-t="text" class="${tab === 'text' ? 'on' : ''}">${t('Paste or upload')}</button><button data-t="xt" class="${tab === 'xt' ? 'on' : ''}">${t('Xtream login')}</button></div>
     <label>${t('Name')}</label><input id="aName" placeholder="My TV">${hint('Any name, so you know which list this is.')}` +
         (tab === 'url'
           ? `<label>${t('Playlist link (M3U / M3U8)')}</label><input id="aUrl" type="url" placeholder="https://…/playlist.m3u8">${hint('The link usually ends in .m3u, .m3u8 or has get.php in it.')}`
@@ -4816,16 +4819,22 @@ function spatial(k, scope) {
       }
       return ok;
     };
-  const extra = root !== document && !scope ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el)) : [];
+  const extra =
+    root !== document && !scope
+      ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el))
+      : [];
   const cur = cur0,
-    els = $$('button, [tabindex="0"], input, select', root).concat(extra).filter(el => {
-      if (el.disabled || el.closest('[hidden]')) return false;
-      if (!scope && dlg.contains(el)) return false;
-      if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand')) return false;
-      if (!scope && !nearRow(el)) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    });
+    els = $$('button, [tabindex="0"], input, select', root)
+      .concat(extra)
+      .filter(el => {
+        if (el.disabled || el.closest('[hidden]')) return false;
+        if (!scope && dlg.contains(el)) return false;
+        if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand'))
+          return false;
+        if (!scope && !nearRow(el)) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
   if (!cur || cur === document.body || !els.includes(cur)) {
     const vis = el => {
       const r = el.getBoundingClientRect();

@@ -182,16 +182,22 @@ function spatial(k, scope) {
       }
       return ok;
     };
-  const extra = root !== document && !scope ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el)) : [];
+  const extra =
+    root !== document && !scope
+      ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el))
+      : [];
   const cur = cur0,
-    els = $$('button, [tabindex="0"], input, select', root).concat(extra).filter(el => {
-      if (el.disabled || el.closest('[hidden]')) return false;
-      if (!scope && dlg.contains(el)) return false;
-      if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand')) return false;
-      if (!scope && !nearRow(el)) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0;
-    });
+    els = $$('button, [tabindex="0"], input, select', root)
+      .concat(extra)
+      .filter(el => {
+        if (el.disabled || el.closest('[hidden]')) return false;
+        if (!scope && dlg.contains(el)) return false;
+        if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand'))
+          return false;
+        if (!scope && !nearRow(el)) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
   if (!cur || cur === document.body || !els.includes(cur)) {
     const vis = el => {
       const r = el.getBoundingClientRect();
