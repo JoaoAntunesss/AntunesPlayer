@@ -273,7 +273,7 @@ function renderFlix() {
   } else if (S.flixGenre) {
     const g = GENRES.find(x => x[0] === S.flixGenre),
       list = all.filter(c => genreOf(c).includes(S.flixGenre));
-    body = fxGridHtml(t(g ? g[1] : ''), list, false);
+    body = provHeadHtml(S.flixGenre, list.length) + fxGridHtml(t(g ? g[1] : ''), list, false);
   } else {
     const cw = contFor(kinds),
       rows = [
@@ -365,6 +365,7 @@ function renderFlix() {
       (cw.length
         ? `<section class="hrow vrow cwrow"><div class="rh"><h3>${t('Continue watching')}</h3></div><div class="rail">${cw.map(cwHtml).join('')}</div></section>`
         : '') +
+      provRowHtml(all) +
       rows
         .filter(r => r[1].length)
         .map(rowHtmlF)
@@ -389,6 +390,7 @@ function renderFlix() {
     body;
   wireItems(box);
   wireCw(box);
+  fxImgsReady(box);
   $('#fxS', box).onclick = () => openSearch('flix');
   $('#fxP', box).onclick = () => profGate(true);
   const fr = $('#fxR', box);

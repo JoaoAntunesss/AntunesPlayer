@@ -1902,6 +1902,7 @@ function settingsDialog() {
   openDlg(`<h2>${ic('gear')} ${t('Settings')}</h2><button class="btn" id="sAcc" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('user')} ${t('Google account')}${C.user ? ' · ' + esc(C.user.email || '') : ''}</button><button class="btn" id="sBug" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('info')} ${t('Report a problem')}</button><label>${t('Style')}</label><select id="sStyle"><option value="glass" ${s.style === 'glass' ? 'selected' : ''}>Glass</option><option value="circuit" ${(s.style || 'circuit') === 'circuit' ? 'selected' : ''}>${t('Circuit (electronic)')}</option><option value="soft" ${s.style === 'soft' ? 'selected' : ''}>${t('Soft')}</option></select><label>${t('Theme')}</label><select id="sTheme">${THEMES.map(x => `<option value="${x[0]}" ${s.theme === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>
   <label>${t('When the app opens')}</label><select id="sStart"><option value="last" ${(s.startup || 'last') === 'last' ? 'selected' : ''}>${t('Last channel in full screen (favourites)')}</option><option value="home" ${s.startup === 'home' ? 'selected' : ''}>${t('Home screen')}</option></select><label>${t('Number keys jump to')}</label><select id="sNum"><option value="chno" ${s.numberMode === 'chno' ? 'selected' : ''}>${t('Channel numbers from the playlist')}</option><option value="favs" ${s.numberMode === 'favs' ? 'selected' : ''}>${t('My favourites, in order')}</option></select>
   <label>${t('TV mode (remote, bigger text)')}</label><select id="sTv"><option value="auto" ${(s.tvMode || 'auto') === 'auto' ? 'selected' : ''}>${t('Automatic')} · ${isTvDevice() ? t('TV detected') : t('no TV detected')}</option><option value="on" ${s.tvMode === 'on' ? 'selected' : ''}>${t('Always on')}</option><option value="off" ${s.tvMode === 'off' ? 'selected' : ''}>${t('Off')}</option></select>
+  <label>${t('AWFLIX look')}</label><select id="sFxLook"><option value="new" ${s.fxLook !== 'classic' ? 'selected' : ''}>${t('New (smooth animations)')}</option><option value="classic" ${s.fxLook === 'classic' ? 'selected' : ''}>${t('Classic')}</option></select>
   <label>${t('Light mode (smoother on weak TVs)')}</label><select id="sLite"><option value="auto" ${(s.lite || 'auto') === 'auto' ? 'selected' : ''}>${t('Automatic')} · ${liteOn() ? t('on') : t('off')}</option><option value="on" ${s.lite === 'on' ? 'selected' : ''}>${t('Always on')}</option><option value="off" ${s.lite === 'off' ? 'selected' : ''}>${t('Off')}</option></select>
   <h2 style="margin-top:18px">${ic('cc')} ${t('Online subtitles')}</h2><label>${t('Subtitle languages (in order)')}</label><div class="row" style="justify-content:flex-start;gap:8px">${[0, 1, 2].map(i => `<select data-sl2="${i}" style="flex:1;min-width:120px"><option value="">—</option>${SUBL.map(x => `<option value="${x[0]}" ${subLangs()[i] === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>`).join('')}</div><label>${t('Turn on subtitles automatically')}</label><select id="sSA"><option value="1" ${s.subAuto !== false ? 'selected' : ''}>${t('Yes')}</option><option value="0" ${s.subAuto === false ? 'selected' : ''}>${t('No')}</option></select><label>${t('OpenSubtitles API key')}</label><input id="sOK" value="${esc(s.osKey || '')}" autocomplete="off" placeholder="${t('Built in (optional: your own key)')}"><label>${t('OpenSubtitles account (optional: 20 a day instead of 5)')}</label><div class="row" style="justify-content:flex-start;gap:8px"><input id="sOU" placeholder="${t('Username')}" value="${esc((LS.get('ap.osu', null) || {}).u || '')}" autocomplete="off" style="flex:1"><input id="sOP" type="password" placeholder="${t('Password')}" value="${esc((LS.get('ap.osu', null) || {}).p || '')}" autocomplete="off" style="flex:1"></div>
   <h2 style="margin-top:18px">${t('Colours')}</h2><label>${t('App colour (Live TV, menus, effects)')}</label>${colorPicker('cAcc', s.accent, getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())}<label>${t('AWFLIX colour')}</label>${colorPicker('cFx', s.fxColor, '#e50914')}<label>${t('Numbers (clock and channels)')}</label><select id="sDig"><option value="" ${!s.digits ? 'selected' : ''}>${t('Theme default')}</option><option value="accent" ${s.digits === 'accent' ? 'selected' : ''}>${t('Same as the app colour')}</option></select><label>${t('Background')}</label><select id="sBg">${[
@@ -1954,6 +1955,12 @@ function settingsDialog() {
     s.lite = e.target.value;
     saveSet();
     applyLite();
+  };
+  $('#sFxLook').onchange = e => {
+    s.fxLook = e.target.value;
+    saveSet();
+    fxLookApply();
+    if (S.view === 'flix') renderFlix();
   };
   $$('[data-sl2]', dlg).forEach(
     x =>
@@ -7418,7 +7425,7 @@ function renderFlix() {
   } else if (S.flixGenre) {
     const g = GENRES.find(x => x[0] === S.flixGenre),
       list = all.filter(c => genreOf(c).includes(S.flixGenre));
-    body = fxGridHtml(t(g ? g[1] : ''), list, false);
+    body = provHeadHtml(S.flixGenre, list.length) + fxGridHtml(t(g ? g[1] : ''), list, false);
   } else {
     const cw = contFor(kinds),
       rows = [
@@ -7510,6 +7517,7 @@ function renderFlix() {
       (cw.length
         ? `<section class="hrow vrow cwrow"><div class="rh"><h3>${t('Continue watching')}</h3></div><div class="rail">${cw.map(cwHtml).join('')}</div></section>`
         : '') +
+      provRowHtml(all) +
       rows
         .filter(r => r[1].length)
         .map(rowHtmlF)
@@ -7534,6 +7542,7 @@ function renderFlix() {
     body;
   wireItems(box);
   wireCw(box);
+  fxImgsReady(box);
   $('#fxS', box).onclick = () => openSearch('flix');
   $('#fxP', box).onclick = () => profGate(true);
   const fr = $('#fxR', box);
@@ -11326,5 +11335,73 @@ function acclaimedRow(kind, all) {
   return list.length >= 3
     ? [t(kind === 'series' ? 'Most acclaimed series of all time' : 'Most acclaimed films of all time'), list]
     : null;
+}
+
+// ===== src/39-flix-look.js =====
+/* ---------- AWFLIX look (2026): softer motion, bigger cards, "By service" row and service pages ----------
+   Only the look changes: every row, button and function underneath is the same as before.
+   Settings > "AWFLIX look" switches back to the classic look at any time (html.fx2 on/off). */
+Object.assign(PT, {
+  'By service': 'Por plataforma',
+  'AWFLIX look': 'Aspeto do AWFLIX',
+  'New (smooth animations)': 'Novo (animações suaves)',
+  Classic: 'Clássico',
+  'Service data: JustWatch': 'Dados das plataformas: JustWatch',
+  titles: 'títulos'
+});
+// brand colours only (for the moving background of each service page); the logos come from TMDB
+var PLATCOL = {
+  'p-netflix': ['#e50914', '#3b0a0d'],
+  'p-hbo': ['#5b2bff', '#140a3d'],
+  'p-disney': ['#0063e5', '#04143d'],
+  'p-prime': ['#1a98ff', '#06223d'],
+  'p-apple': ['#8e8e93', '#1c1c1e'],
+  'p-sky': ['#ff3d6e', '#2b0a3d'],
+  'p-filmin': ['#ff5a1f', '#3d1406'],
+  'p-paramount': ['#0064ff', '#021a4d']
+};
+function fxLookOn() {
+  return S.set.fxLook !== 'classic';
+}
+function fxLookApply() {
+  document.documentElement.classList.toggle('fx2', fxLookOn());
+}
+fxLookApply();
+var platLogo = id => (STREAM && STREAM.logos && STREAM.logos[id]) || '';
+// the "By service" row: one tile per service that has at least 4 of your titles
+function provRowHtml(all) {
+  if (!fxLookOn() || !PLATCOL) return ''; // PLATCOL is set when this file has run (the first render can come before)
+  const m = genreGroups(all),
+    have = PLATS.filter(p => (m[p[0]] || []).length >= 4);
+  if (!have.length) return '';
+  const name = p => t(p[1]).replace(/^(Na|No|On) /, '');
+  return `<section class="hrow vrow fxprovrow"><div class="rh"><h3>${t('By service')}</h3></div><div class="rail">${have
+    .map(p => {
+      const lg = platLogo(p[0]);
+      return `<button class="fxpv" data-gen="${p[0]}" aria-label="${esc(name(p))}"><span class="fxpvi" style="--c1:${PLATCOL[p[0]][0]};--c2:${PLATCOL[p[0]][1]}">${lg ? `<img src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(name(p))}</b></span><small>${esc(name(p))}</small><em>${fmtN(m[p[0]].length)}</em></button>`;
+    })
+    .join('')}</div>${STREAM && STREAM.logos ? `<p class="fxjw">${t('Service data: JustWatch')}</p>` : ''}</section>`;
+}
+// the top of a service page: its logo and name over a slow moving background in the service's colours
+function provHeadHtml(id, n) {
+  if (!fxLookOn() || !PLATCOL || !PLATCOL[id]) return '';
+  const p = PLATS.find(x => x[0] === id),
+    lg = platLogo(id),
+    nm = t(p[1]).replace(/^(Na|No|On) /, '');
+  return `<div class="fxph" style="--c1:${PLATCOL[id][0]};--c2:${PLATCOL[id][1]}"><i></i><i></i><i></i><div class="fxphn"><span class="fxpvi">${lg ? `<img src="${esc(lg)}" alt="" onerror="this.remove()">` : ''}<b>${esc(nm)}</b></span><h2>${esc(nm)}</h2><small>${fmtN(n)} ${t('titles')}</small></div></div>`;
+}
+// covers fade in when they arrive instead of popping in
+document.addEventListener(
+  'load',
+  e => {
+    const im = e.target;
+    if (im && im.tagName === 'IMG' && im.closest && im.closest('#vFlix,.nfd,.det')) im.classList.add('ok');
+  },
+  true
+);
+function fxImgsReady(box) {
+  $$('.po img,.hpo img,.fxpvi img', box).forEach(im => {
+    if (im.complete && im.naturalWidth) im.classList.add('ok');
+  });
 }
 })();

@@ -959,3 +959,80 @@ dialog #pBox textarea{width:100%;margin-top:6px}
 dialog .fnote{margin:10px 0 4px;padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.45}
 dialog .fnote.ok{background:rgba(46,200,120,.14);color:#8ff0bd}
 dialog .fnote.bad{background:rgba(255,61,94,.14);color:#ffb3c0}
+
+/* ---------- AWFLIX look 2026 (html.fx2; Settings > AWFLIX look > Classic turns it off) ----------
+   Same rows and buttons; softer motion (iOS-like curves), bigger rounded covers, full-height billboard on phones,
+   "By service" row and service pages. html.lite (weak TVs) keeps the layout but drops the heavy effects. */
+html.fx2{--fxs:cubic-bezier(.32,.72,0,1);--fxp:cubic-bezier(.34,1.56,.64,1)}
+html.fx2 body.fx .po{border-radius:14px;transition:transform .35s var(--fxp),box-shadow .25s}
+html.fx2 body.fx .pc:active .po{transform:scale(.95)}
+html.fx2 body.fx .btn,html.fx2 body.fx .ib{transition:transform .35s var(--fxp),background-color .2s,border-color .2s}
+html.fx2 body.fx .btn:active,html.fx2 body.fx .ib:active{transform:scale(.93)}
+/* covers fade in, with a light sweep while they load */
+html.fx2:not(.lite) #vFlix .po img{opacity:0;transform:scale(1.05);transition:opacity .5s ease,transform .8s var(--fxs)}
+html.fx2:not(.lite) #vFlix .po img.ok{opacity:1;transform:none}
+html.fx2:not(.lite) #vFlix .po::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%);background-size:220% 100%;animation:fxsh 1.4s linear infinite}
+@keyframes fxsh{from{background-position:120% 0}to{background-position:-120% 0}}
+/* rows slide in as they come into view; rails stop on a cover when swiped (not on TV: the remote moves the focus) */
+@supports (animation-timeline:view()){html.fx2:not(.lite) body.fx:not(.tv) #vFlix .vrow{animation:fxrow linear both;animation-timeline:view();animation-range:entry 0% entry 30%}}
+@keyframes fxrow{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+html.fx2 body.fx:not(.tv) #vFlix .rail{scroll-snap-type:x mandatory;scroll-padding-left:20px;overscroll-behavior-x:contain}
+html.fx2 body.fx:not(.tv) #vFlix .rail>*{scroll-snap-align:start}
+/* billboard: slides cross-fade slowly, the cover moves like a camera, pill buttons */
+html.fx2 body.fx .fxhero .hs{transition:opacity 1s var(--fxs)}
+html.fx2:not(.lite) body.fx .fxhero .hs.on .hpo img{animation:fxkb 11s linear both}
+@keyframes fxkb{from{transform:scale(1.02)}to{transform:scale(1.1) translate3d(-1%,-1%,0)}}
+html.fx2 body.fx .hacts .btn{border-radius:999px!important;min-height:48px;padding:0 24px!important;font-size:16px}
+html.fx2 body.fx .hdots button{transition:width .5s var(--fxs),background .3s}
+/* bottom bar: a glass pill */
+@media (max-width:720px){
+  html.fx2 body.fx #bnav{border-radius:999px;background:rgba(28,28,30,.6);backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);border:0;box-shadow:0 10px 40px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+  html.fx2 body.fx #bnav button{border-radius:999px;transition:transform .35s var(--fxp),background .3s,color .2s}
+  html.fx2 body.fx #bnav button:active{transform:scale(.88)}
+  html.fx2 body.fx #bnav button.on{color:#fff;background:rgba(255,255,255,.16)}
+  /* phones: the billboard takes most of the screen, title in the middle */
+  html.fx2 body.fx .fxhero{height:calc(100svh - 250px);min-height:430px;max-height:680px;margin:0 0 4px -12px!important;border-radius:0!important;box-shadow:none!important;-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+  html.fx2 body.fx .fxhero .hs::after{background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 25%,transparent 45%,rgba(0,0,0,.85) 85%)!important}
+  html.fx2 body.fx .fxhero .hi{text-align:center;padding:0 22px 40px}
+  html.fx2 body.fx .fxhero .hi h3{font-size:38px;line-height:1;margin-bottom:10px}
+  html.fx2 body.fx .fxhero .hi .chips{display:flex!important;justify-content:center;gap:8px;margin-bottom:12px}
+  html.fx2 body.fx .fxhero .hacts{justify-content:center}
+  html.fx2 body.fx .fxhero .hdots{left:auto;right:14px;bottom:auto;top:40%;flex-direction:column;width:auto}
+  html.fx2 body.fx .fxhero .hdots button{width:5px!important;height:5px}html.fx2 body.fx .fxhero .hdots button.on{height:18px}
+  html.fx2 body.fx .vrow .rail .pc{width:38vw;max-width:170px}
+  html.fx2 body.fx .t10 .pc{width:34vw!important;max-width:150px}
+  html.fx2 body.fx .vrow .rh h3{font-size:20px}
+}
+/* "By service" row */
+.fxprovrow .rail{gap:14px}
+.fxpv{flex:none;width:86px;border:0;background:none;padding:0;color:#fff;text-align:center;transition:transform .35s var(--fxp,ease)}
+.fxpv:active{transform:scale(.9)}
+.fxpvi{position:relative;display:grid;place-items:center;width:80px;height:80px;margin:0 auto;border-radius:20px;overflow:hidden;background:linear-gradient(145deg,var(--c1),var(--c2));box-shadow:0 10px 24px -10px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,255,255,.12)}
+.fxpvi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.fxpvi b{font-size:12.5px;font-weight:800;line-height:1.1;padding:0 6px}
+.fxpv small{display:block;margin-top:7px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fxpv em{display:block;font-style:normal;font-size:11px;color:var(--mut)}
+.fxpv:focus-visible{outline:0}.fxpv:focus-visible .fxpvi{box-shadow:0 0 0 3px #fff}
+.fxjw{margin:4px 20px 0;font-size:11px;color:var(--mut)}
+/* service page: logo and name over a slow moving background in the service's colours */
+.fxph{position:relative;overflow:hidden;margin:0 0 10px;padding:34px 20px 26px;min-height:170px;display:flex;align-items:flex-end;background:#0d0d0d}
+.fxph i{position:absolute;width:70%;aspect-ratio:1;border-radius:50%;filter:blur(60px);opacity:.75;background:var(--c1)}
+.fxph i:nth-child(1){left:-20%;top:-40%;animation:fxblob 14s ease-in-out infinite alternate}
+.fxph i:nth-child(2){right:-25%;top:-10%;background:var(--c2);opacity:.9;animation:fxblob 18s ease-in-out infinite alternate-reverse}
+.fxph i:nth-child(3){left:30%;bottom:-60%;opacity:.45;animation:fxblob 22s ease-in-out infinite alternate}
+@keyframes fxblob{from{transform:translate(0,0) scale(1)}to{transform:translate(18%,12%) scale(1.25)}}
+html.lite .fxph i{animation:none}
+.fxph::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(13,13,13,.9))}
+.fxphn{position:relative;z-index:1;display:flex;align-items:center;gap:14px}
+.fxphn .fxpvi{width:64px;height:64px;border-radius:16px}
+.fxphn h2{margin:0;font:800 32px/1 var(--fd);letter-spacing:-.02em}.fxphn small{position:absolute;left:78px;top:46px;color:rgba(255,255,255,.7);font-size:13px}
+/* detail page: the parts come in one after the other */
+html.fx2:not(.lite) .nfd .nfbody>*{animation:fxup .6s var(--fxs) both}
+html.fx2:not(.lite) .nfd .nfbody>*:nth-child(2){animation-delay:.05s}html.fx2:not(.lite) .nfd .nfbody>*:nth-child(3){animation-delay:.1s}html.fx2:not(.lite) .nfd .nfbody>*:nth-child(4){animation-delay:.15s}html.fx2:not(.lite) .nfd .nfbody>*:nth-child(5){animation-delay:.2s}html.fx2:not(.lite) .nfd .nfbody>*:nth-child(n+6){animation-delay:.25s}
+html.fx2:not(.lite) .nfd .nfhero{animation:fxhero .7s var(--fxs) both}
+@keyframes fxup{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes fxhero{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:none}}
+html.fx2 .nfd .nfbig{border-radius:999px!important;transition:transform .35s var(--fxp)}html.fx2 .nfd .nfbig:active{transform:scale(.96)}
+html.fx2 .nfd .nfth{border-radius:14px}
+@media (prefers-reduced-motion:reduce){html.fx2 #vFlix *,html.fx2 .nfd *{animation:none!important}}
+@media (max-width:720px){html.fx2 body.fx .fxhero .hacts{display:flex;justify-content:center;gap:10px}html.fx2 body.fx #bnav button:not(.on){background:transparent}}

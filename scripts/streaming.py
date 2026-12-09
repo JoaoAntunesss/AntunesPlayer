@@ -35,17 +35,23 @@ def get(path, **q):
 
 
 # TMDB ids of each service in Portugal (some have several, e.g. Netflix with ads)
-ids = {}
+ids, logos = {}, {}  # logos: each service's official logo, served by TMDB (shown in the "By service" row)
 for kind in ('movie', 'tv'):
     for p in get(f'/watch/providers/{kind}', watch_region=REGION)['results']:
         name = p['provider_name'].lower()
         for ours, pat in SERVICES:
             if re.search(pat, name):
                 ids.setdefault(ours, set()).add(p['provider_id'])
+                pri = p.get('display_priorities', {}).get(REGION, p.get('display_priority', 999))
+                if p.get('logo_path') and (ours not in logos or pri < logos[ours][0]):
+                    logos[ours] = (pri, 'https://image.tmdb.org/t/p/w154' + p['logo_path'])
 # Apple's subscription service is "Apple TV" since 2025, the same name as its rental store: use its id (350)
 for kind in ('movie', 'tv'):
-    if any(p['provider_id'] == 350 for p in get(f'/watch/providers/{kind}', watch_region=REGION)['results']):
-        ids['p-apple'] = {350}
+    for p in get(f'/watch/providers/{kind}', watch_region=REGION)['results']:
+        if p['provider_id'] == 350:
+            ids['p-apple'] = {350}
+            if p.get('logo_path'):
+                logos['p-apple'] = (0, 'https://image.tmdb.org/t/p/w154' + p['logo_path'])
 print({k: sorted(v) for k, v in ids.items()})
 
 titles = {}  # (kind, tmdb id) -> row
@@ -67,7 +73,7 @@ for ours, tids in ids.items():
             time.sleep(0.05)
         print(ours, kind, 'pages', pages)
 
-out = {'region': REGION, 'source': 'TMDB / JustWatch', 't': list(titles.values())}
+out = {'region': REGION, 'source': 'TMDB / JustWatch', 'logos': {k: v[1] for k, v in logos.items()}, 't': list(titles.values())}
 os.makedirs('data', exist_ok=True)
 with open('data/streaming.json', 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
