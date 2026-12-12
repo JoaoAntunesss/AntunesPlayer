@@ -13,6 +13,19 @@ An **IPTV player** (formerly AntunesPlayer) for Android phones, **Google TV** an
 - **Subtitles** — found online (OpenSubtitles) in your languages and switched on by themselves. They follow the video's version (a 720p episode gets subtitles made for 720p/HD, the same for 1080p and 4K, and WEB-DL/BluRay/HDTV in the name count too). In a series, the subtitle you choose is remembered for the next episodes and seasons (same language and release, the stream's own track, or off); a second-choice language picked only because the first one was missing gives way to the first one again when it is there.
 - **Yours to shape** — app colour, AWflix colour, digits and background; settings in tabs; Portuguese and English; parental PIN; in-app updates.
 
+## Screenshots
+
+On the phone:
+
+<p align="center"><img src="docs/screenshots/phone-home.webp" width="24%" alt="Home"> <img src="docs/screenshots/phone-awflix.webp" width="24%" alt="AWflix"> <img src="docs/screenshots/phone-title.webp" width="24%" alt="Series page with episodes"> <img src="docs/screenshots/phone-live.webp" width="24%" alt="Live TV with preview"></p>
+
+On Google TV:
+
+<p align="center"><img src="docs/screenshots/tv-guide.webp" width="49%" alt="TV guide"> <img src="docs/screenshots/tv-multiscreen.webp" width="49%" alt="Four channels at once"></p>
+<p align="center"><img src="docs/screenshots/tv-next-episode.webp" width="49%" alt="Next episode countdown"> <img src="docs/screenshots/tv-player.webp" width="49%" alt="Full-screen player with number zapping"></p>
+
+*(Screenshots use free Blender Foundation films and demo channels.)* More on the [AWplayer page](https://awdigital.pt/awplayer/).
+
 <p align="center"><img src="docs/antunesflix-intro.jpg" width="49%" alt="AWflix intro"> <img src="docs/ap-colours-settings.jpg" width="40%" alt="Colour settings"></p>
 
 ## Earlier versions
