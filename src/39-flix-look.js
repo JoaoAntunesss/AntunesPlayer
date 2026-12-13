@@ -18,7 +18,17 @@ var PLATCOL = {
   'p-apple': ['#8e8e93', '#1c1c1e'],
   'p-sky': ['#ff3d6e', '#2b0a3d'],
   'p-filmin': ['#ff5a1f', '#3d1406'],
-  'p-paramount': ['#0064ff', '#021a4d']
+  'p-paramount': ['#0064ff', '#021a4d'],
+  'p-rtp': ['#1d4ed8', '#071a3d'],
+  'p-opto': ['#e11d48', '#3d0714'],
+  'p-tvi': ['#f59e0b', '#3d2606'],
+  'p-crunchy': ['#f47521', '#3d1a06'],
+  'p-mubi': ['#6b7280', '#111111'],
+  'p-rakuten': ['#bf0000', '#3d0000'],
+  'p-pluto': ['#facc15', '#2e2a05'],
+  'p-hayu': ['#ff2d78', '#3d0a1e'],
+  'p-filmbox': ['#e30613', '#2d0306'],
+  'p-plex': ['#e5a00d', '#3d2a03']
 };
 function fxLookOn() {
   return S.set.fxLook !== 'classic';

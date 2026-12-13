@@ -6362,7 +6362,8 @@ function genreRows(all, used) {
 }
 function genreChips(all) {
   const m = genreGroups(all),
-    ids = GENRES.map(g => g[0]).filter(id => (m[id] || []).length >= 4);
+    hideP = typeof fxLookOn === 'function' && fxLookOn(), // the new look has the "By service" row instead
+    ids = GENRES.map(g => g[0]).filter(id => (m[id] || []).length >= 4 && !(hideP && id.startsWith('p-')));
   if (!xmasSeason()) {
     const i = ids.indexOf('xmas');
     if (i > -1) ids.push(ids.splice(i, 1)[0]);
@@ -10129,7 +10130,17 @@ var PLATS = [
   ['p-apple', 'On Apple TV', /apple ?tv/i],
   ['p-sky', 'On SkyShowtime', /skyshowtime/i],
   ['p-filmin', 'On Filmin', /filmin/i],
-  ['p-paramount', 'On Paramount+', /paramount/i]
+  ['p-paramount', 'On Paramount+', /paramount/i],
+  ['p-rtp', 'On RTP Play', /rtp ?play/i],
+  ['p-opto', 'On Opto', /\bopto\b/i],
+  ['p-tvi', 'On TVI Player', /tvi ?player/i],
+  ['p-crunchy', 'On Crunchyroll', /crunchyroll/i],
+  ['p-mubi', 'On MUBI', /\bmubi\b/i],
+  ['p-rakuten', 'On Rakuten TV', /rakuten/i],
+  ['p-pluto', 'On Pluto TV', /pluto ?tv/i],
+  ['p-hayu', 'On hayu', /\bhayu\b/i],
+  ['p-filmbox', 'On FilmBox+', /filmbox/i],
+  ['p-plex', 'On Plex', /\bplex\b/i]
 ];
 var STREAM = null,
   STREAMIDX = null,
@@ -10143,7 +10154,17 @@ Object.assign(PT, {
   'On Apple TV': 'Na Apple TV',
   'On SkyShowtime': 'Na SkyShowtime',
   'On Filmin': 'Na Filmin',
-  'On Paramount+': 'No Paramount+'
+  'On Paramount+': 'No Paramount+',
+  'On RTP Play': 'Na RTP Play',
+  'On Opto': 'Na Opto',
+  'On TVI Player': 'No TVI Player',
+  'On Crunchyroll': 'Na Crunchyroll',
+  'On MUBI': 'Na MUBI',
+  'On Rakuten TV': 'Na Rakuten TV',
+  'On Pluto TV': 'Na Pluto TV',
+  'On hayu': 'Na hayu',
+  'On FilmBox+': 'Na FilmBox+',
+  'On Plex': 'No Plex'
 });
 // the services join the genres (right after Christmas), with a pattern that never matches genre text
 (() => {
@@ -11372,7 +11393,17 @@ var PLATCOL = {
   'p-apple': ['#8e8e93', '#1c1c1e'],
   'p-sky': ['#ff3d6e', '#2b0a3d'],
   'p-filmin': ['#ff5a1f', '#3d1406'],
-  'p-paramount': ['#0064ff', '#021a4d']
+  'p-paramount': ['#0064ff', '#021a4d'],
+  'p-rtp': ['#1d4ed8', '#071a3d'],
+  'p-opto': ['#e11d48', '#3d0714'],
+  'p-tvi': ['#f59e0b', '#3d2606'],
+  'p-crunchy': ['#f47521', '#3d1a06'],
+  'p-mubi': ['#6b7280', '#111111'],
+  'p-rakuten': ['#bf0000', '#3d0000'],
+  'p-pluto': ['#facc15', '#2e2a05'],
+  'p-hayu': ['#ff2d78', '#3d0a1e'],
+  'p-filmbox': ['#e30613', '#2d0306'],
+  'p-plex': ['#e5a00d', '#3d2a03']
 };
 function fxLookOn() {
   return S.set.fxLook !== 'classic';

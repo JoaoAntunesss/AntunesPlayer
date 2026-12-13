@@ -12,7 +12,17 @@ var PLATS = [
   ['p-apple', 'On Apple TV', /apple ?tv/i],
   ['p-sky', 'On SkyShowtime', /skyshowtime/i],
   ['p-filmin', 'On Filmin', /filmin/i],
-  ['p-paramount', 'On Paramount+', /paramount/i]
+  ['p-paramount', 'On Paramount+', /paramount/i],
+  ['p-rtp', 'On RTP Play', /rtp ?play/i],
+  ['p-opto', 'On Opto', /\bopto\b/i],
+  ['p-tvi', 'On TVI Player', /tvi ?player/i],
+  ['p-crunchy', 'On Crunchyroll', /crunchyroll/i],
+  ['p-mubi', 'On MUBI', /\bmubi\b/i],
+  ['p-rakuten', 'On Rakuten TV', /rakuten/i],
+  ['p-pluto', 'On Pluto TV', /pluto ?tv/i],
+  ['p-hayu', 'On hayu', /\bhayu\b/i],
+  ['p-filmbox', 'On FilmBox+', /filmbox/i],
+  ['p-plex', 'On Plex', /\bplex\b/i]
 ];
 var STREAM = null,
   STREAMIDX = null,
@@ -26,7 +36,17 @@ Object.assign(PT, {
   'On Apple TV': 'Na Apple TV',
   'On SkyShowtime': 'Na SkyShowtime',
   'On Filmin': 'Na Filmin',
-  'On Paramount+': 'No Paramount+'
+  'On Paramount+': 'No Paramount+',
+  'On RTP Play': 'Na RTP Play',
+  'On Opto': 'Na Opto',
+  'On TVI Player': 'No TVI Player',
+  'On Crunchyroll': 'Na Crunchyroll',
+  'On MUBI': 'Na MUBI',
+  'On Rakuten TV': 'Na Rakuten TV',
+  'On Pluto TV': 'Na Pluto TV',
+  'On hayu': 'Na hayu',
+  'On FilmBox+': 'Na FilmBox+',
+  'On Plex': 'No Plex'
 });
 // the services join the genres (right after Christmas), with a pattern that never matches genre text
 (() => {

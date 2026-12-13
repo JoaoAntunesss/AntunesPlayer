@@ -14,6 +14,16 @@ SERVICES = [  # our id, how TMDB names it
     ('p-netflix', r'^netflix'), ('p-hbo', r'^(hbo ?max|max)$'), ('p-disney', r'^disney'),
     ('p-prime', r'^amazon prime video$'), ('p-sky', r'^skyshowtime'),
     ('p-filmin', r'^filmin'), ('p-paramount', r'^paramount'),
+    ('p-rtp', r'^rtp ?play'),
+    ('p-opto', r'^opto'),
+    ('p-tvi', r'^tvi ?player'),
+    ('p-crunchy', r'^crunchyroll'),
+    ('p-mubi', r'^mubi'),
+    ('p-rakuten', r'^rakuten'),
+    ('p-pluto', r'^pluto ?tv'),
+    ('p-hayu', r'^hayu'),
+    ('p-filmbox', r'^filmbox'),
+    ('p-plex', r'^plex'),
 ]
 
 
@@ -54,13 +64,15 @@ for kind in ('movie', 'tv'):
                 logos['p-apple'] = (0, 'https://image.tmdb.org/t/p/w154' + p['logo_path'])
 print({k: sorted(v) for k, v in ids.items()})
 
+# the free services have huge catalogues: keep their most popular titles, so the file stays small
+MAXP = {'p-pluto': 60, 'p-plex': 60, 'p-rakuten': 60}
 titles = {}  # (kind, tmdb id) -> row
 for ours, tids in ids.items():
     for kind, k in (('movie', 'm'), ('tv', 's')):
         page, pages = 1, 1
-        while page <= min(pages, 500):
+        while page <= min(pages, MAXP.get(ours, 500)):
             d = get(f'/discover/{kind}', watch_region=REGION, with_watch_providers='|'.join(map(str, sorted(tids))),
-                    with_watch_monetization_types='flatrate', language='pt-PT', sort_by='popularity.desc', page=page)
+                    with_watch_monetization_types='flatrate|free|ads', language='pt-PT', sort_by='popularity.desc', page=page)
             pages = d.get('total_pages', 1)
             for x in d['results']:
                 name = x.get('title') or x.get('name') or ''

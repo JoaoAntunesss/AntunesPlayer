@@ -281,7 +281,8 @@ function genreRows(all, used) {
 }
 function genreChips(all) {
   const m = genreGroups(all),
-    ids = GENRES.map(g => g[0]).filter(id => (m[id] || []).length >= 4);
+    hideP = typeof fxLookOn === 'function' && fxLookOn(), // the new look has the "By service" row instead
+    ids = GENRES.map(g => g[0]).filter(id => (m[id] || []).length >= 4 && !(hideP && id.startsWith('p-')));
   if (!xmasSeason()) {
     const i = ids.indexOf('xmas');
     if (i > -1) ids.push(ids.splice(i, 1)[0]);
