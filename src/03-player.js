@@ -46,22 +46,41 @@ function showMsg(title, text, retry) {
     } catch (e) {}
   if (retry && S.cur) {
     const c = S.cur,
-      u = proxied(c.useTs ? c.url.replace(/\.m3u8(\?.*)?$/, '.ts$1') : c.url);
+      u = c.useTs ? c.url.replace(/\.m3u8(\?.*)?$/, '.ts$1') : c.url;
     probe(u).then(r => {
-      if (S.cur === c && !m.hidden) {
-        const p = m.querySelector('p');
-        if (p) {
-          const cf = /probe 40[13] .*error code: ?10\d\d/.test(r);
-          if (cf)
-            p.innerHTML =
-              LANG === 'pt'
-                ? 'A Cloudflare (o ajudante) não consegue abrir este servidor, porque ele usa um endereço IP. Na versão web isto não tem solução. Usa a app Android.'
-                : 'Cloudflare (the helper) cannot open this server because it uses a raw IP address. The web version cannot fix this. Use the Android app.';
-          p.insertAdjacentHTML('beforeend', `<br><small style="opacity:.7;word-break:break-all">${esc(r)}</small>`);
-        }
+      if (S.cur !== c || m.hidden) return;
+      const p = m.querySelector('p'),
+        st = +((r.match(/^probe (\d{3})/) || [])[1] || 0);
+      if (!p) return;
+      const why = refusalText(st);
+      if (why) p.innerHTML = why;
+      // a refusal right after a channel change is usually the old connection still counted by the provider: wait and try once more
+      if (why && st !== 404 && !c.waitRetry) {
+        c.waitRetry = true;
+        p.insertAdjacentHTML(
+          'beforeend',
+          `<br>${LANG === 'pt' ? 'A tentar outra vez daqui a 5 segundos…' : 'Trying again in 5 seconds…'}`
+        );
+        setTimeout(() => {
+          if (S.cur === c && !m.hidden) play(c, true);
+        }, 5000);
       }
+      p.insertAdjacentHTML('beforeend', `<br><small style="opacity:.7;word-break:break-all">${esc(r)}</small>`);
     });
   }
+}
+// what a refusal from the provider's server means, in plain words
+function refusalText(st) {
+  const pt = LANG === 'pt';
+  if (st === 404)
+    return pt
+      ? 'O fornecedor diz que este canal não existe neste momento. Pode estar desligado ou ter mudado de número na lista. Atualiza a lista ou tenta mais tarde.'
+      : 'The provider says this channel does not exist right now. It may be off air or have moved in the list. Refresh the list or try later.';
+  if ([401, 403, 407, 429, 458, 509].includes(st))
+    return pt
+      ? `O fornecedor recusou este canal (código ${st}). Normalmente é o limite de aparelhos da conta: fecha a app ou o canal noutro aparelho. Se acontecer em todos os canais, a conta pode ter expirado.`
+      : `The provider refused this channel (code ${st}). Usually it is the account's device limit: close the app or channel on another device. If every channel does this, the account may have expired.`;
+  return '';
 }
 async function probe(u) {
   try {
@@ -83,26 +102,19 @@ async function probe(u) {
 }
 function whyHtml(url, viaHelper, detail) {
   const pt = LANG === 'pt',
-    mixed = location.protocol === 'https:' && /^http:/i.test(url) && !viaHelper && !NATIVE;
-  const d = `<br><small style="opacity:.7">${esc((detail ? detail + ' · ' : '') + VER + ' · helper ' + (S.set.proxy ? (S.set.proxy.includes('{url}') ? 'on' : 'missing {url}') : 'off') + (viaHelper ? ' · via helper' : ''))}</small>`;
+    mixed = location.protocol === 'https:' && /^http:/i.test(url) && !NATIVE;
+  const d = `<br><small style="opacity:.7">${esc((detail ? detail + ' · ' : '') + VER)}</small>`;
   if (mixed)
     return (
       (pt
-        ? 'Esta emissão usa <code>http</code> e esta página usa <code>https</code>, por isso o navegador bloqueia. Em Definições, põe o <b>link auxiliar</b> (Cloudflare), ou usa a app Android.'
-        : 'This stream uses plain <code>http</code> but this page is <code>https</code>, so the browser blocks it. In Settings set the <b>helper link</b> (Cloudflare), or use the Android app.') +
-      d
-    );
-  if (viaHelper)
-    return (
-      (pt
-        ? 'O ajudante não conseguiu obter este canal. O fornecedor pode ter bloqueado o ajudante, o canal pode estar offline, ou o limite gratuito da Cloudflare foi atingido.'
-        : 'The helper could not fetch this channel. The provider may block the helper, the channel may be offline, or the free Cloudflare limit was reached.') +
+        ? 'Esta emissão usa <code>http</code> e esta página usa <code>https</code>, por isso o navegador bloqueia. Usa a app Android ou a app para Windows.'
+        : 'This stream uses plain <code>http</code> but this page is <code>https</code>, so the browser blocks it. Use the Android or Windows app.') +
       d
     );
   return (
     (pt
-      ? 'O servidor pode bloquear páginas web (CORS), o formato pode não ser suportado ou o canal está offline.'
-      : 'The server may block web pages (CORS), the format may be unsupported, or the channel is offline.') + d
+      ? 'O canal pode estar em baixo no fornecedor, ou o formato não é suportado.'
+      : 'The channel may be down at the provider, or the format is not supported.') + d
   );
 }
 /* Colours per channel: some TV boxes show certain HD streams with red and blue swapped (red shirts look blue).
@@ -310,6 +322,7 @@ Object.assign(PT, {
 });
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 v.addEventListener('playing', () => {
+  if (S.cur) S.cur.waitRetry = false;
   spin(false);
   $('#msg').hidden = true;
   if (v.animate && !RM && v.currentTime < 3)

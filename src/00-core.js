@@ -68,8 +68,6 @@ const PT = {
   'My favourites, in order': 'Os meus favoritos, por ordem',
   'Big TV mode': 'Modo TV (grande)',
   Network: 'Rede',
-  'Helper link for blocked playlists (optional)': 'Link auxiliar para listas bloqueadas (opcional)',
-  'Also use it for streams': 'Usar também nas emissões',
   Yes: 'Sim',
   No: 'Não',
   Playlists: 'Listas',
@@ -192,7 +190,7 @@ const S = {
   favs: LS.get('ap.favs', []),
   recent: LS.get('ap.recent', []),
   set: Object.assign(
-    { proxy: '', proxyStreams: false, numberMode: 'chno', theme: 'night', tv: false },
+    { numberMode: 'chno', theme: 'night', tv: false },
     // new installs start with the Glass look; people who already use the app keep theirs
     LS.get('ap.set', null) === null && !LS.get('ap.sources', null) ? { style: 'glass' } : {},
     LS.get('ap.set', {})
@@ -221,14 +219,8 @@ const hash = s => {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 };
-// The helper only exists for the web version on https. The Android and Windows apps talk to the servers directly (no CORS, no mixed content), so they never use it, even when the helper link came with the synced settings.
-const needsHelper = () =>
-  location.protocol === 'https:' && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-const proxied = (u, force) => {
-  const p = S.set.proxy;
-  if (!p || !needsHelper() || !(force || S.set.proxyStreams || /^http:/i.test(u))) return u;
-  return p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + encodeURIComponent(u);
-};
+// Streams and playlists always load straight from the provider (the old Cloudflare helper is gone).
+const proxied = u => u;
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 // Windows app (Electron) opens the app with ?desktop=1; a browser opened by it to sign in arrives with #login-pc=CODE
 const DESKTOP = (() => {

@@ -81,7 +81,7 @@ const uaHdr = () => {
   return u ? { 'User-Agent': u } : {};
 };
 async function fetchText(u, force) {
-  const r = await fetch(proxied(u, true === force || !!S.set.proxy), { cache: 'no-store', headers: uaHdr() });
+  const r = await fetch(u, { cache: 'no-store', headers: uaHdr() });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
 }
@@ -176,7 +176,7 @@ async function loadSource(src) {
   return { list: finish(p.list), epg: src.epg || p.epg };
 }
 async function fetchJson(u) {
-  const r = await fetch(proxied(u, true === !!S.set.proxy), { cache: 'no-store', headers: uaHdr() });
+  const r = await fetch(u, { cache: 'no-store', headers: uaHdr() });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -260,7 +260,7 @@ async function loadEpg(id, url) {
     return;
   }
   try {
-    const r = await fetch(proxied(url, !!S.set.proxy), { cache: 'no-store' });
+    const r = await fetch(url, { cache: 'no-store' });
     if (!r.ok) return;
     let buf = new Uint8Array(await r.arrayBuffer());
     if (buf[0] === 0x1f && buf[1] === 0x8b && window.DecompressionStream) {

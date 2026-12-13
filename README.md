@@ -56,7 +56,7 @@ Open the page, press **Add playlist**, paste your link (or *Try demo channels* f
 
 ## Good to know (honest limits)
 Browsers are stricter than VLC or Kodi:
-- The server must allow web pages to read it (**CORS**). If a playlist fails with a network error, use the *helper link* in Settings (a small CORS proxy you control: `https://your-helper.example/?url={url}`).
+- The server must allow web pages to read it (**CORS**). If a playlist fails with a network error in the browser, use the Android or Windows app, which load it directly.
 - If AWplayer is served over `https`, streams must be `https` too (mixed content is blocked).
 - Recording uses the browser's MediaRecorder and only works for streams the page is allowed to capture.
 - AWplayer only plays what you give it. Use playlists you are entitled to watch.

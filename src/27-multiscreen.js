@@ -7,7 +7,7 @@ function mvPlay(cell) {
     el = cell.el;
   if (!c || !el) return;
   const cu = c.useTs ? c.url.replace(/\.m3u8(\?.*)?$/, '.ts$1') : c.url,
-    url = proxied(cu),
+    url = cu,
     isHls = /m3u8/i.test(cu);
   el.muted = MV.cells.indexOf(cell) !== MV.aud;
   (async () => {

@@ -73,8 +73,6 @@ const PT = {
   'My favourites, in order': 'Os meus favoritos, por ordem',
   'Big TV mode': 'Modo TV (grande)',
   Network: 'Rede',
-  'Helper link for blocked playlists (optional)': 'Link auxiliar para listas bloqueadas (opcional)',
-  'Also use it for streams': 'Usar também nas emissões',
   Yes: 'Sim',
   No: 'Não',
   Playlists: 'Listas',
@@ -197,7 +195,7 @@ const S = {
   favs: LS.get('ap.favs', []),
   recent: LS.get('ap.recent', []),
   set: Object.assign(
-    { proxy: '', proxyStreams: false, numberMode: 'chno', theme: 'night', tv: false },
+    { numberMode: 'chno', theme: 'night', tv: false },
     // new installs start with the Glass look; people who already use the app keep theirs
     LS.get('ap.set', null) === null && !LS.get('ap.sources', null) ? { style: 'glass' } : {},
     LS.get('ap.set', {})
@@ -226,14 +224,8 @@ const hash = s => {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 };
-// The helper only exists for the web version on https. The Android and Windows apps talk to the servers directly (no CORS, no mixed content), so they never use it, even when the helper link came with the synced settings.
-const needsHelper = () =>
-  location.protocol === 'https:' && !(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-const proxied = (u, force) => {
-  const p = S.set.proxy;
-  if (!p || !needsHelper() || !(force || S.set.proxyStreams || /^http:/i.test(u))) return u;
-  return p.includes('{url}') ? p.replace('{url}', encodeURIComponent(u)) : p + encodeURIComponent(u);
-};
+// Streams and playlists always load straight from the provider (the old Cloudflare helper is gone).
+const proxied = u => u;
 const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 // Windows app (Electron) opens the app with ?desktop=1; a browser opened by it to sign in arrives with #login-pc=CODE
 const DESKTOP = (() => {
@@ -409,7 +401,7 @@ const uaHdr = () => {
   return u ? { 'User-Agent': u } : {};
 };
 async function fetchText(u, force) {
-  const r = await fetch(proxied(u, true === force || !!S.set.proxy), { cache: 'no-store', headers: uaHdr() });
+  const r = await fetch(u, { cache: 'no-store', headers: uaHdr() });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
 }
@@ -504,7 +496,7 @@ async function loadSource(src) {
   return { list: finish(p.list), epg: src.epg || p.epg };
 }
 async function fetchJson(u) {
-  const r = await fetch(proxied(u, true === !!S.set.proxy), { cache: 'no-store', headers: uaHdr() });
+  const r = await fetch(u, { cache: 'no-store', headers: uaHdr() });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -588,7 +580,7 @@ async function loadEpg(id, url) {
     return;
   }
   try {
-    const r = await fetch(proxied(url, !!S.set.proxy), { cache: 'no-store' });
+    const r = await fetch(url, { cache: 'no-store' });
     if (!r.ok) return;
     let buf = new Uint8Array(await r.arrayBuffer());
     if (buf[0] === 0x1f && buf[1] === 0x8b && window.DecompressionStream) {
@@ -1009,22 +1001,41 @@ function showMsg(title, text, retry) {
     } catch (e) {}
   if (retry && S.cur) {
     const c = S.cur,
-      u = proxied(c.useTs ? c.url.replace(/\.m3u8(\?.*)?$/, '.ts$1') : c.url);
+      u = c.useTs ? c.url.replace(/\.m3u8(\?.*)?$/, '.ts$1') : c.url;
     probe(u).then(r => {
-      if (S.cur === c && !m.hidden) {
-        const p = m.querySelector('p');
-        if (p) {
-          const cf = /probe 40[13] .*error code: ?10\d\d/.test(r);
-          if (cf)
-            p.innerHTML =
-              LANG === 'pt'
-                ? 'A Cloudflare (o ajudante) não consegue abrir este servidor, porque ele usa um endereço IP. Na versão web isto não tem solução. Usa a app Android.'
-                : 'Cloudflare (the helper) cannot open this server because it uses a raw IP address. The web version cannot fix this. Use the Android app.';
-          p.insertAdjacentHTML('beforeend', `<br><small style="opacity:.7;word-break:break-all">${esc(r)}</small>`);
-        }
+      if (S.cur !== c || m.hidden) return;
+      const p = m.querySelector('p'),
+        st = +((r.match(/^probe (\d{3})/) || [])[1] || 0);
+      if (!p) return;
+      const why = refusalText(st);
+      if (why) p.innerHTML = why;
+      // a refusal right after a channel change is usually the old connection still counted by the provider: wait and try once more
+      if (why && st !== 404 && !c.waitRetry) {
+        c.waitRetry = true;
+        p.insertAdjacentHTML(
+          'beforeend',
+          `<br>${LANG === 'pt' ? 'A tentar outra vez daqui a 5 segundos…' : 'Trying again in 5 seconds…'}`
+        );
+        setTimeout(() => {
+          if (S.cur === c && !m.hidden) play(c, true);
+        }, 5000);
       }
+      p.insertAdjacentHTML('beforeend', `<br><small style="opacity:.7;word-break:break-all">${esc(r)}</small>`);
     });
   }
+}
+// what a refusal from the provider's server means, in plain words
+function refusalText(st) {
+  const pt = LANG === 'pt';
+  if (st === 404)
+    return pt
+      ? 'O fornecedor diz que este canal não existe neste momento. Pode estar desligado ou ter mudado de número na lista. Atualiza a lista ou tenta mais tarde.'
+      : 'The provider says this channel does not exist right now. It may be off air or have moved in the list. Refresh the list or try later.';
+  if ([401, 403, 407, 429, 458, 509].includes(st))
+    return pt
+      ? `O fornecedor recusou este canal (código ${st}). Normalmente é o limite de aparelhos da conta: fecha a app ou o canal noutro aparelho. Se acontecer em todos os canais, a conta pode ter expirado.`
+      : `The provider refused this channel (code ${st}). Usually it is the account's device limit: close the app or channel on another device. If every channel does this, the account may have expired.`;
+  return '';
 }
 async function probe(u) {
   try {
@@ -1046,26 +1057,19 @@ async function probe(u) {
 }
 function whyHtml(url, viaHelper, detail) {
   const pt = LANG === 'pt',
-    mixed = location.protocol === 'https:' && /^http:/i.test(url) && !viaHelper && !NATIVE;
-  const d = `<br><small style="opacity:.7">${esc((detail ? detail + ' · ' : '') + VER + ' · helper ' + (S.set.proxy ? (S.set.proxy.includes('{url}') ? 'on' : 'missing {url}') : 'off') + (viaHelper ? ' · via helper' : ''))}</small>`;
+    mixed = location.protocol === 'https:' && /^http:/i.test(url) && !NATIVE;
+  const d = `<br><small style="opacity:.7">${esc((detail ? detail + ' · ' : '') + VER)}</small>`;
   if (mixed)
     return (
       (pt
-        ? 'Esta emissão usa <code>http</code> e esta página usa <code>https</code>, por isso o navegador bloqueia. Em Definições, põe o <b>link auxiliar</b> (Cloudflare), ou usa a app Android.'
-        : 'This stream uses plain <code>http</code> but this page is <code>https</code>, so the browser blocks it. In Settings set the <b>helper link</b> (Cloudflare), or use the Android app.') +
-      d
-    );
-  if (viaHelper)
-    return (
-      (pt
-        ? 'O ajudante não conseguiu obter este canal. O fornecedor pode ter bloqueado o ajudante, o canal pode estar offline, ou o limite gratuito da Cloudflare foi atingido.'
-        : 'The helper could not fetch this channel. The provider may block the helper, the channel may be offline, or the free Cloudflare limit was reached.') +
+        ? 'Esta emissão usa <code>http</code> e esta página usa <code>https</code>, por isso o navegador bloqueia. Usa a app Android ou a app para Windows.'
+        : 'This stream uses plain <code>http</code> but this page is <code>https</code>, so the browser blocks it. Use the Android or Windows app.') +
       d
     );
   return (
     (pt
-      ? 'O servidor pode bloquear páginas web (CORS), o formato pode não ser suportado ou o canal está offline.'
-      : 'The server may block web pages (CORS), the format may be unsupported, or the channel is offline.') + d
+      ? 'O canal pode estar em baixo no fornecedor, ou o formato não é suportado.'
+      : 'The channel may be down at the provider, or the format is not supported.') + d
   );
 }
 /* Colours per channel: some TV boxes show certain HD streams with red and blue swapped (red shirts look blue).
@@ -1273,6 +1277,7 @@ Object.assign(PT, {
 });
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 v.addEventListener('playing', () => {
+  if (S.cur) S.cur.waitRetry = false;
   spin(false);
   $('#msg').hidden = true;
   if (v.animate && !RM && v.currentTime < 3)
@@ -1804,8 +1809,6 @@ const SET_MAP = {
   sStab: 'player',
   sOff: 'player',
   sAuto: 'lists',
-  sProxy: 'lists',
-  sPS: 'lists',
   sSA: 'player',
   sOK: 'player',
   sOU: 'player',
@@ -1929,7 +1932,7 @@ function settingsDialog() {
       ''
     )}</select><label>${t('Subtitle size')}</label><select id="sSub">${[80, 100, 130, 160, 200].map(z => `<option value="${z}" ${(+s.subSize || 100) === z ? 'selected' : ''}>${z}%</option>`).join('')}</select><label>${t('Update playlists automatically (daily)')}</label><select id="sAuto"><option value="1" ${s.autoRefresh !== false ? 'selected' : ''}>${t('Yes')}</option><option value="0" ${s.autoRefresh === false ? 'selected' : ''}>${t('No')}</option></select>
   <label>${t('Language')}</label><select id="sLang"><option value="en" ${LANG === 'en' ? 'selected' : ''}>English</option><option value="pt" ${LANG === 'pt' ? 'selected' : ''}>Português</option></select>
-  <h2 style="margin-top:18px">${ic('lock')} ${t('Parental control')}</h2><label>${t('PIN (4 digits, empty = off)')}</label><input id="sPin" type="password" inputmode="numeric" maxlength="8" value="${esc(s.pin || '')}" autocomplete="off"><div class="row" style="justify-content:flex-start"><button class="btn" id="sCats">${t('Manage categories')}</button><button class="btn" id="sBak">${ic('stack')} ${t('Backup')}</button><button class="btn" id="sFavs">${ic('star')} ${t('Import / export favourites')}</button></div><label>${t('Helper link for blocked playlists (optional)')}</label><input id="sProxy" value="${esc(s.proxy)}" placeholder="https://your-helper.example/?url={url}"><label>${t('Also use it for streams')}</label><select id="sPS"><option value="0" ${!s.proxyStreams ? 'selected' : ''}>${t('No')}</option><option value="1" ${s.proxyStreams ? 'selected' : ''}>${t('Yes')}</option></select>
+  <h2 style="margin-top:18px">${ic('lock')} ${t('Parental control')}</h2><label>${t('PIN (4 digits, empty = off)')}</label><input id="sPin" type="password" inputmode="numeric" maxlength="8" value="${esc(s.pin || '')}" autocomplete="off"><div class="row" style="justify-content:flex-start"><button class="btn" id="sCats">${t('Manage categories')}</button><button class="btn" id="sBak">${ic('stack')} ${t('Backup')}</button><button class="btn" id="sFavs">${ic('star')} ${t('Import / export favourites')}</button></div>
   <h2 style="margin-top:18px">${t('Playlists')}</h2>${S.sources.map(x => `<div style="display:flex;gap:6px;align-items:center;margin:6px 0"><b style="flex:1">${esc(x.name)}</b><button class="btn" data-r="${x.id}">${t('Refresh')}</button><button class="btn" data-d="${x.id}">${t('Delete')}</button></div>`).join('') || '<p class="mut">—</p>'}
   <h2 style="margin-top:18px">${t('Keyboard & remote')}</h2><div class="keys"><kbd>0–9</kbd><span>${t('jump to that channel')}</span><kbd>↑ ↓ / CH±</kbd><span>${t('next / previous channel')}</span><kbd>Enter</kbd><span>${t('channel list')}</span><kbd>F</kbd><span>${t('favourite on/off')}</span><kbd>L</kbd><span>${t('last channel')}</span><kbd>M</kbd><span>${t('mute')}</span><kbd>R</kbd><span>${t('record (needs a browser that allows it)')}</span><kbd>Z</kbd><span>${t('full screen')}</span></div>
   <div class="row" style="justify-content:space-between"><button class="btn" id="sUpd">${ic('refresh')} ${t('Check for updates')}${NATIVE ? ' · build ' + (BUILD || '—') : ''}</button><button class="btn" id="sTour">${ic('info')} ${t('Show the tutorial')}</button><button class="btn p" id="sOk">${t('Close')}</button></div>`);
@@ -1947,13 +1950,11 @@ function settingsDialog() {
     s.numberMode = $('#sNum').value;
     s.tvMode = $('#sTv').value;
     applyTvMode();
-    s.proxy = $('#sProxy').value.trim();
-    s.proxyStreams = $('#sPS').value === '1';
     saveSet();
     applyLook();
     render();
   };
-  $$('#sStart,#sStyle,#sTheme,#sNum,#sTv,#sPS', dlg).forEach(e => (e.onchange = chg));
+  $$('#sStart,#sStyle,#sTheme,#sNum,#sTv', dlg).forEach(e => (e.onchange = chg));
   $('#sLite').onchange = e => {
     s.lite = e.target.value;
     saveSet();
@@ -2053,7 +2054,6 @@ function settingsDialog() {
       if (S.cur) showInfo(S.cur);
     }
   };
-  $('#sProxy').onchange = chg;
   $('#sLang').onchange = e => {
     LS.set('ap.lang', e.target.value);
     location.reload();
@@ -9569,7 +9569,7 @@ function mvPlay(cell) {
     el = cell.el;
   if (!c || !el) return;
   const cu = c.useTs ? c.url.replace(/\.m3u8(\?.*)?$/, '.ts$1') : c.url,
-    url = proxied(cu),
+    url = cu,
     isHls = /m3u8/i.test(cu);
   el.muted = MV.cells.indexOf(cell) !== MV.aud;
   (async () => {
