@@ -71,14 +71,16 @@ for ours, pat in SERVICES:
     for reg in ('ES', 'BR', 'US', 'GB', 'FR', 'DE', 'IT'):
         for kind in ('movie', 'tv'):
             for p in get(f'/watch/providers/{kind}', watch_region=reg)['results']:
-                if re.search(pat, p['provider_name'].lower()) and p.get('logo_path'):
+                nm = p['provider_name'].lower()
+                # the service itself, never its add-on channel inside Amazon, Apple TV or Roku (those logos carry the other brand)
+                if re.search(pat, nm) and p.get('logo_path') and not re.search(r'channel|amazon|apple|roku|with ads|kids', nm):
                     logos[ours] = (999, 'https://image.tmdb.org/t/p/w154' + p['logo_path'])
                     break
             if ours in logos:
                 break
         if ours in logos:
             break
-print('logos', sorted(logos))
+print('logos', {k: v[1] for k, v in sorted(logos.items())})
 
 # the free services have huge catalogues: keep their most popular titles, so the file stays small
 MAXP = {'p-pluto': 60, 'p-plex': 60, 'p-rakuten': 60}
