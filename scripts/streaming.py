@@ -80,6 +80,9 @@ for ours, pat in SERVICES:
                 break
         if ours in logos:
             break
+# services TMDB has no logo for (or only the add-on channel's): the official logo kept in the repo
+for ours in ('p-tvi', 'p-filmbox'):
+    logos[ours] = (-1, f'https://player.awdigital.pt/data/logos/{ours}.png')
 print('logos', {k: v[1] for k, v in sorted(logos.items())})
 
 # the free services have huge catalogues: keep their most popular titles, so the file stays small
