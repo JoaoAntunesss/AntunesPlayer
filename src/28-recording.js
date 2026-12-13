@@ -70,9 +70,10 @@ Object.assign(PT, {
   'Recording cancelled': 'Gravação cancelada',
   'Could not schedule the recording': 'Não foi possível agendar a gravação',
   'Scheduled recordings': 'Gravações agendadas',
+  Recordings: 'Gravações',
   Recording: 'A gravar',
   'Saved in Movies / AntunesPlayer on this device. Each recording uses one connection of your IPTV account.':
     'Ficam guardadas em Filmes / AntunesPlayer neste aparelho. Cada gravação usa uma ligação da tua conta de IPTV.',
   'Nothing scheduled. Open a programme in the TV guide or in Games and choose Record.':
-    'Nada agendado. Abre um programa no Guia de TV ou em Jogos e escolhe Gravar.'
+    'Nada agendado. Abre um programa no Guia de TV ou em Desporto e escolhe Gravar.'
 });

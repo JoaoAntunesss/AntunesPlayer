@@ -1036,3 +1036,8 @@ html.fx2 .nfd .nfbig{border-radius:999px!important;transition:transform .35s var
 html.fx2 .nfd .nfth{border-radius:14px}
 @media (prefers-reduced-motion:reduce){html.fx2 #vFlix *,html.fx2 .nfd *{animation:none!important}}
 @media (max-width:720px){html.fx2 body.fx .fxhero .hacts{display:flex;justify-content:center;gap:10px}html.fx2 body.fx #bnav button:not(.on){background:transparent}}
+.sadv{margin-top:14px;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}.sadv summary{cursor:pointer;color:var(--mut,#9aa);font-size:.92em;padding:6px 0;list-style:none}.sadv summary::-webkit-details-marker{display:none}.sadv summary::before{content:'+';display:inline-block;width:1.2em;font-weight:700}.sadv[open] summary::before{content:'–'}
+.gsep{margin:14px 12px 4px;font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--mut,#8a9aa4);opacity:.8}
+#groups .cats button span{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;text-overflow:clip}
+#msg .tech{display:none}
+.cpi .nx,.csc .nx{display:block;opacity:.6;font-size:.86em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

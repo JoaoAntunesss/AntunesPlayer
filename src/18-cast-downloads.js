@@ -6,7 +6,7 @@ Object.assign(PT, {
   'Playing on the TV': 'A dar na TV',
   'No Chromecast found on this network': 'Nenhum Chromecast encontrado nesta rede',
   'This cannot be sent to the TV': 'Isto não pode ser enviado para a TV',
-  'On now': 'Agora na TV',
+  'On now': 'A dar agora',
   Statistics: 'Estatísticas',
   Downloads: 'Descarregados',
   Download: 'Descarregar',

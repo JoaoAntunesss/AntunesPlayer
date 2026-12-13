@@ -14,7 +14,7 @@ const IC = {
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   starF: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
-  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>',
+  gear: '<path d="M19.08 9.84L21.35 9.84L21.35 14.16L19.08 14.16A7.4 7.4 0 0 1 18.53 15.47L18.53 15.47L20.14 17.09L17.09 20.14L15.47 18.53A7.4 7.4 0 0 1 14.16 19.08L14.16 19.08L14.16 21.35L9.84 21.35L9.84 19.08A7.4 7.4 0 0 1 8.53 18.53L8.53 18.53L6.91 20.14L3.86 17.09L5.47 15.47A7.4 7.4 0 0 1 4.92 14.16L4.92 14.16L2.65 14.16L2.65 9.84L4.92 9.84A7.4 7.4 0 0 1 5.47 8.53L5.47 8.53L3.86 6.91L6.91 3.86L8.53 5.47A7.4 7.4 0 0 1 9.84 4.92L9.84 4.92L9.84 2.65L14.16 2.65L14.16 4.92A7.4 7.4 0 0 1 15.47 5.47L15.47 5.47L17.09 3.86L20.14 6.91L18.53 8.53A7.4 7.4 0 0 1 19.08 9.84Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/>',
   list: '<path d="M4 6.5h16M4 12h16M4 17.5h11"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
@@ -54,6 +54,7 @@ const IC = {
   fwd10:
     '<path d="M19.5 12A7.5 7.5 0 1112 4.5h4"/><path d="M13.5 1.8l2.9 2.8-2.9 2.8"/><text x="12" y="15.6" font-size="7" font-family="sans-serif" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">10</text>',
   stack: '<path d="M4 6h13M4 11h13M4 16h7"/><path d="M15.5 14v6.5l5-3.2z" fill="currentColor" stroke="none"/>',
+  ball: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l3.3 2.4-1.3 3.9H10l-1.3-3.9z"/><path d="M12 3.5v4.1M15.3 10l3.9-1.2M14 13.9l2.4 3.4M10 13.9l-2.4 3.4M8.7 10L4.8 8.8"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
 };
 const seg = (v, cls) => {
@@ -171,7 +172,14 @@ Object.assign(PT, {
   'More channels': 'Mais canais',
   'Tap or swipe up': 'Toque ou deslize para cima',
   'Press ◀ on the remote': 'Carrega ◀ no comando',
-  Style: 'Estilo',
+  Style: 'Estilo dos menus',
+  Glass: 'Vidro',
+  Signal: 'Ciano',
+  Phosphor: 'Verde-água',
+  Amber: 'Âmbar',
+  Ember: 'Laranja',
+  Neon: 'Violeta',
+  'Advanced: your own OpenSubtitles account': 'Avançado: a tua conta do OpenSubtitles',
   'Circuit (electronic)': 'Circuito (eletrónico)',
   Soft: 'Suave',
   'Live TV': 'TV em direto',

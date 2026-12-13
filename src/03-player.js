@@ -30,7 +30,28 @@ function destroyPlayer() {
 const spin = on => {
   $('#spin').hidden = !on;
 };
+/* when a live channel fails, try the same channel elsewhere in the list ("SIC HD" → "SIC FHD"), once per copy */
+const ALT_TRIED = new Set();
+const altKey = c =>
+  chName(c)
+    .toLowerCase()
+    .replace(/\b(uhd|fhd|hd|sd|4k|hevc|h\.?265|1080p?|720p?|backup|bk|alt|vip|50fps|60fps)\b/g, '')
+    .replace(/[^a-z0-9à-ú]+/g, '');
+function altFor(c) {
+  const k = altKey(c);
+  if (!k || k.length < 2) return null;
+  return S.channels.find(x => x.kind === 'live' && x.key !== c.key && !ALT_TRIED.has(x.key) && altKey(x) === k) || null;
+}
 function showMsg(title, text, retry) {
+  if (retry && S.cur && S.cur.kind === 'live') {
+    ALT_TRIED.add(S.cur.key);
+    const a = altFor(S.cur);
+    if (a) {
+      toast(t('This channel failed. Switching to') + ' ' + chName(a));
+      play(a);
+      return;
+    }
+  }
   spin(false);
   const m = $('#msg');
   m.innerHTML = `<b>${esc(title)}</b><p>${text}</p><div>${retry ? `<button class="btn p" id="mRetry">${t('Retry')}</button> ` : ''}<button class="btn" id="mBug">${t('Report a problem')}</button></div>`;
@@ -65,7 +86,8 @@ function showMsg(title, text, retry) {
           if (S.cur === c && !m.hidden) play(c, true);
         }, 5000);
       }
-      p.insertAdjacentHTML('beforeend', `<br><small style="opacity:.7;word-break:break-all">${esc(r)}</small>`);
+      S.lastErr = (S.lastErr + ' · ' + r).slice(0, 400); // kept for "Report a problem", not shown
+      p.insertAdjacentHTML('beforeend', `<small class="tech"> · ${esc(r)}</small>`);
     });
   }
 }
@@ -103,7 +125,7 @@ async function probe(u) {
 function whyHtml(url, viaHelper, detail) {
   const pt = LANG === 'pt',
     mixed = location.protocol === 'https:' && /^http:/i.test(url) && !NATIVE;
-  const d = `<br><small style="opacity:.7">${esc((detail ? detail + ' · ' : '') + VER)}</small>`;
+  const d = `<small class="tech"> · ${esc((detail ? detail + ' · ' : '') + VER)}</small>`;
   if (mixed)
     return (
       (pt
@@ -323,6 +345,7 @@ Object.assign(PT, {
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 v.addEventListener('playing', () => {
   if (S.cur) S.cur.waitRetry = false;
+  ALT_TRIED.clear();
   spin(false);
   $('#msg').hidden = true;
   if (v.animate && !RM && v.currentTime < 3)
@@ -459,7 +482,7 @@ function showOsd(c) {
     );
   const n = shownNum(c);
   $('#osdN').innerHTML = seg(n);
-  $('#osdT').textContent = c.name;
+  $('#osdT').textContent = chName(c);
   $('#osdS').textContent = c.group || '';
   liveBar(c);
   if (fsOn) showOv();
@@ -482,7 +505,7 @@ function showInfo(c) {
     up = l ? l.filter(p => p.e > n).slice(0, 8) : [],
     past = l && c.arch ? l.filter(p => p.e <= n && canCatch(c, p)).slice(-6) : [];
   box.innerHTML =
-    `<div class="ihead"><span class="lgw">${logoHtml(c)}</span><div><b><em>${seg(shownNum(c))}</em> ${esc(c.name)}</b><small>${esc(c.group || '')}</small></div><button class="ib" id="iList" aria-label="${t('Add to list')}">${ic('stack')}</button><button class="ib" id="iFs" aria-label="${t('Full screen')}">${ic('expand')}</button></div>` +
+    `<div class="ihead"><span class="lgw">${logoHtml(c)}</span><div><b><em>${seg(shownNum(c))}</em> ${esc(chName(c))}</b><small>${esc(c.group || '')}</small></div><button class="ib" id="iList" aria-label="${t('Add to list')}">${ic('stack')}</button><button class="ib" id="iFs" aria-label="${t('Full screen')}">${ic('expand')}</button></div>` +
     (past.length
       ? `<div class="epg past">${past.map(p => `<button data-ps="${p.s}">${ic('archive')}<time>${hm(p.s)}</time><span>${esc(p.t)}</span></button>`).join('')}</div>`
       : '') +

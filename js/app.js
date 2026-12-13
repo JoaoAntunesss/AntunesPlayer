@@ -67,7 +67,7 @@ const PT = {
   'Could not play this': 'Não foi possível reproduzir',
   Retry: 'Tentar de novo',
   Look: 'Aspeto',
-  Theme: 'Tema',
+  Theme: 'Esquema de cores',
   'Number keys jump to': 'As teclas numéricas vão para',
   'Channel numbers from the playlist': 'Números dos canais da lista',
   'My favourites, in order': 'Os meus favoritos, por ordem',
@@ -92,6 +92,10 @@ const PT = {
   Download: 'Descarregar',
   Now: 'Agora',
   Next: 'A seguir',
+  'This channel failed. Switching to': 'Este canal falhou. A mudar para',
+  'Import / export': 'Importar / exportar',
+  'Import favourites': 'Importar favoritos',
+  Parental: 'Parental',
   channels: 'canais',
   Language: 'Idioma',
   'Playlist added': 'Lista adicionada',
@@ -985,7 +989,28 @@ function destroyPlayer() {
 const spin = on => {
   $('#spin').hidden = !on;
 };
+/* when a live channel fails, try the same channel elsewhere in the list ("SIC HD" → "SIC FHD"), once per copy */
+const ALT_TRIED = new Set();
+const altKey = c =>
+  chName(c)
+    .toLowerCase()
+    .replace(/\b(uhd|fhd|hd|sd|4k|hevc|h\.?265|1080p?|720p?|backup|bk|alt|vip|50fps|60fps)\b/g, '')
+    .replace(/[^a-z0-9à-ú]+/g, '');
+function altFor(c) {
+  const k = altKey(c);
+  if (!k || k.length < 2) return null;
+  return S.channels.find(x => x.kind === 'live' && x.key !== c.key && !ALT_TRIED.has(x.key) && altKey(x) === k) || null;
+}
 function showMsg(title, text, retry) {
+  if (retry && S.cur && S.cur.kind === 'live') {
+    ALT_TRIED.add(S.cur.key);
+    const a = altFor(S.cur);
+    if (a) {
+      toast(t('This channel failed. Switching to') + ' ' + chName(a));
+      play(a);
+      return;
+    }
+  }
   spin(false);
   const m = $('#msg');
   m.innerHTML = `<b>${esc(title)}</b><p>${text}</p><div>${retry ? `<button class="btn p" id="mRetry">${t('Retry')}</button> ` : ''}<button class="btn" id="mBug">${t('Report a problem')}</button></div>`;
@@ -1020,7 +1045,8 @@ function showMsg(title, text, retry) {
           if (S.cur === c && !m.hidden) play(c, true);
         }, 5000);
       }
-      p.insertAdjacentHTML('beforeend', `<br><small style="opacity:.7;word-break:break-all">${esc(r)}</small>`);
+      S.lastErr = (S.lastErr + ' · ' + r).slice(0, 400); // kept for "Report a problem", not shown
+      p.insertAdjacentHTML('beforeend', `<small class="tech"> · ${esc(r)}</small>`);
     });
   }
 }
@@ -1058,7 +1084,7 @@ async function probe(u) {
 function whyHtml(url, viaHelper, detail) {
   const pt = LANG === 'pt',
     mixed = location.protocol === 'https:' && /^http:/i.test(url) && !NATIVE;
-  const d = `<br><small style="opacity:.7">${esc((detail ? detail + ' · ' : '') + VER)}</small>`;
+  const d = `<small class="tech"> · ${esc((detail ? detail + ' · ' : '') + VER)}</small>`;
   if (mixed)
     return (
       (pt
@@ -1278,6 +1304,7 @@ Object.assign(PT, {
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 v.addEventListener('playing', () => {
   if (S.cur) S.cur.waitRetry = false;
+  ALT_TRIED.clear();
   spin(false);
   $('#msg').hidden = true;
   if (v.animate && !RM && v.currentTime < 3)
@@ -1414,7 +1441,7 @@ function showOsd(c) {
     );
   const n = shownNum(c);
   $('#osdN').innerHTML = seg(n);
-  $('#osdT').textContent = c.name;
+  $('#osdT').textContent = chName(c);
   $('#osdS').textContent = c.group || '';
   liveBar(c);
   if (fsOn) showOv();
@@ -1437,7 +1464,7 @@ function showInfo(c) {
     up = l ? l.filter(p => p.e > n).slice(0, 8) : [],
     past = l && c.arch ? l.filter(p => p.e <= n && canCatch(c, p)).slice(-6) : [];
   box.innerHTML =
-    `<div class="ihead"><span class="lgw">${logoHtml(c)}</span><div><b><em>${seg(shownNum(c))}</em> ${esc(c.name)}</b><small>${esc(c.group || '')}</small></div><button class="ib" id="iList" aria-label="${t('Add to list')}">${ic('stack')}</button><button class="ib" id="iFs" aria-label="${t('Full screen')}">${ic('expand')}</button></div>` +
+    `<div class="ihead"><span class="lgw">${logoHtml(c)}</span><div><b><em>${seg(shownNum(c))}</em> ${esc(chName(c))}</b><small>${esc(c.group || '')}</small></div><button class="ib" id="iList" aria-label="${t('Add to list')}">${ic('stack')}</button><button class="ib" id="iFs" aria-label="${t('Full screen')}">${ic('expand')}</button></div>` +
     (past.length
       ? `<div class="epg past">${past.map(p => `<button data-ps="${p.s}">${ic('archive')}<time>${hm(p.s)}</time><span>${esc(p.t)}</span></button>`).join('')}</div>`
       : '') +
@@ -1786,13 +1813,15 @@ const SET_TABS = [
   ['look', 'Look', 'sun'],
   ['player', 'Player', 'play'],
   ['lists', 'Playlists', 'stack'],
-  ['account', 'Account', 'user'],
+  ['parental', 'Parental', 'lock'],
   ['about', 'About', 'info']
 ];
 const SET_MAP = {
-  sAcc: 'account',
-  sBug: 'account',
-  sPin: 'account',
+  sAcc: 'general',
+  sBug: 'about',
+  sStats: 'about',
+  sPin: 'parental',
+  sFxLook: 'look',
   sStart: 'general',
   sNum: 'general',
   sTv: 'general',
@@ -1812,7 +1841,7 @@ const SET_MAP = {
   sSA: 'player',
   sOK: 'player',
   sOU: 'player',
-  sCats: 'account',
+  sCats: 'parental',
   sBak: 'lists',
   sFavs: 'lists',
   sUpd: 'about'
@@ -1872,8 +1901,8 @@ function tabifySettings() {
   });
   pending.forEach(p => panes[cur].appendChild(p));
   {
-    const bk = $('#sBak', panes.account),
-      fv = $('#sFavs', panes.account);
+    const bk = $('#sBak', panes.parental),
+      fv = $('#sFavs', panes.parental);
     if (bk || fv) {
       const r = document.createElement('div');
       r.className = 'row';
@@ -1905,12 +1934,12 @@ function tabifySettings() {
 }
 function settingsDialog() {
   const s = S.set;
-  openDlg(`<h2>${ic('gear')} ${t('Settings')}</h2><button class="btn" id="sAcc" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('user')} ${t('Google account')}${C.user ? ' · ' + esc(C.user.email || '') : ''}</button><button class="btn" id="sBug" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('info')} ${t('Report a problem')}</button><label>${t('Style')}</label><select id="sStyle"><option value="glass" ${s.style === 'glass' ? 'selected' : ''}>Glass</option><option value="circuit" ${(s.style || 'circuit') === 'circuit' ? 'selected' : ''}>${t('Circuit (electronic)')}</option><option value="soft" ${s.style === 'soft' ? 'selected' : ''}>${t('Soft')}</option></select><label>${t('Theme')}</label><select id="sTheme">${THEMES.map(x => `<option value="${x[0]}" ${s.theme === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>
+  openDlg(`<h2>${ic('gear')} ${t('Settings')}</h2><button class="btn" id="sAcc" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('user')} ${t('Google account')}${C.user ? ' · ' + esc(C.user.email || '') : ''}</button><button class="btn" id="sBug" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('info')} ${t('Report a problem')}</button><button class="btn" id="sStats" style="width:100%;justify-content:flex-start;margin-bottom:6px">${ic('chart')} ${t('Statistics')}</button><label>${t('Style')}</label><select id="sStyle"><option value="glass" ${s.style === 'glass' ? 'selected' : ''}>${t('Glass')}</option><option value="circuit" ${(s.style || 'circuit') === 'circuit' ? 'selected' : ''}>${t('Circuit (electronic)')}</option><option value="soft" ${s.style === 'soft' ? 'selected' : ''}>${t('Soft')}</option></select><label>${t('Theme')}</label><select id="sTheme">${THEMES.map(x => `<option value="${x[0]}" ${s.theme === x[0] ? 'selected' : ''}>${t(x[1])}</option>`).join('')}</select>
   <label>${t('When the app opens')}</label><select id="sStart"><option value="last" ${(s.startup || 'last') === 'last' ? 'selected' : ''}>${t('Last channel in full screen (favourites)')}</option><option value="home" ${s.startup === 'home' ? 'selected' : ''}>${t('Home screen')}</option></select><label>${t('Number keys jump to')}</label><select id="sNum"><option value="chno" ${s.numberMode === 'chno' ? 'selected' : ''}>${t('Channel numbers from the playlist')}</option><option value="favs" ${s.numberMode === 'favs' ? 'selected' : ''}>${t('My favourites, in order')}</option></select>
   <label>${t('TV mode (remote, bigger text)')}</label><select id="sTv"><option value="auto" ${(s.tvMode || 'auto') === 'auto' ? 'selected' : ''}>${t('Automatic')} · ${isTvDevice() ? t('TV detected') : t('no TV detected')}</option><option value="on" ${s.tvMode === 'on' ? 'selected' : ''}>${t('Always on')}</option><option value="off" ${s.tvMode === 'off' ? 'selected' : ''}>${t('Off')}</option></select>
   <label>${t('AWFLIX look')}</label><select id="sFxLook"><option value="new" ${s.fxLook !== 'classic' ? 'selected' : ''}>${t('New (smooth animations)')}</option><option value="classic" ${s.fxLook === 'classic' ? 'selected' : ''}>${t('Classic')}</option></select>
   <label>${t('Light mode (smoother on weak TVs)')}</label><select id="sLite"><option value="auto" ${(s.lite || 'auto') === 'auto' ? 'selected' : ''}>${t('Automatic')} · ${liteOn() ? t('on') : t('off')}</option><option value="on" ${s.lite === 'on' ? 'selected' : ''}>${t('Always on')}</option><option value="off" ${s.lite === 'off' ? 'selected' : ''}>${t('Off')}</option></select>
-  <h2 style="margin-top:18px">${ic('cc')} ${t('Online subtitles')}</h2><label>${t('Subtitle languages (in order)')}</label><div class="row" style="justify-content:flex-start;gap:8px">${[0, 1, 2].map(i => `<select data-sl2="${i}" style="flex:1;min-width:120px"><option value="">—</option>${SUBL.map(x => `<option value="${x[0]}" ${subLangs()[i] === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>`).join('')}</div><label>${t('Turn on subtitles automatically')}</label><select id="sSA"><option value="1" ${s.subAuto !== false ? 'selected' : ''}>${t('Yes')}</option><option value="0" ${s.subAuto === false ? 'selected' : ''}>${t('No')}</option></select><label>${t('OpenSubtitles API key')}</label><input id="sOK" value="${esc(s.osKey || '')}" autocomplete="off" placeholder="${t('Built in (optional: your own key)')}"><label>${t('OpenSubtitles account (optional: 20 a day instead of 5)')}</label><div class="row" style="justify-content:flex-start;gap:8px"><input id="sOU" placeholder="${t('Username')}" value="${esc((LS.get('ap.osu', null) || {}).u || '')}" autocomplete="off" style="flex:1"><input id="sOP" type="password" placeholder="${t('Password')}" value="${esc((LS.get('ap.osu', null) || {}).p || '')}" autocomplete="off" style="flex:1"></div>
+  <h2 style="margin-top:18px">${ic('cc')} ${t('Online subtitles')}</h2><label>${t('Subtitle languages (in order)')}</label><div class="row" style="justify-content:flex-start;gap:8px">${[0, 1, 2].map(i => `<select data-sl2="${i}" style="flex:1;min-width:120px"><option value="">—</option>${SUBL.map(x => `<option value="${x[0]}" ${subLangs()[i] === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>`).join('')}</div><label>${t('Turn on subtitles automatically')}</label><select id="sSA"><option value="1" ${s.subAuto !== false ? 'selected' : ''}>${t('Yes')}</option><option value="0" ${s.subAuto === false ? 'selected' : ''}>${t('No')}</option></select><details class="sadv"><summary>${t('Advanced: your own OpenSubtitles account')}</summary><label>${t('OpenSubtitles API key')}</label><input id="sOK" value="${esc(s.osKey || '')}" autocomplete="off" placeholder="${t('Built in (optional: your own key)')}"><label>${t('OpenSubtitles account (optional: 20 a day instead of 5)')}</label><div class="row" style="justify-content:flex-start;gap:8px"><input id="sOU" placeholder="${t('Username')}" value="${esc((LS.get('ap.osu', null) || {}).u || '')}" autocomplete="off" style="flex:1"><input id="sOP" type="password" placeholder="${t('Password')}" value="${esc((LS.get('ap.osu', null) || {}).p || '')}" autocomplete="off" style="flex:1"></div></details>
   <h2 style="margin-top:18px">${t('Colours')}</h2><label>${t('App colour (Live TV, menus, effects)')}</label>${colorPicker('cAcc', s.accent, getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())}<label>${t('AWFLIX colour')}</label>${colorPicker('cFx', s.fxColor, '#e50914')}<label>${t('Numbers (clock and channels)')}</label><select id="sDig"><option value="" ${!s.digits ? 'selected' : ''}>${t('Theme default')}</option><option value="accent" ${s.digits === 'accent' ? 'selected' : ''}>${t('Same as the app colour')}</option></select><label>${t('Background')}</label><select id="sBg">${[
     ['circuit', 'Circuit lines'],
     ['plain', 'Plain'],
@@ -2080,6 +2109,7 @@ function settingsDialog() {
   $('#sOk').onclick = () => dlg.close();
   $('#sAcc').onclick = accountDialog;
   $('#sBug').onclick = () => bugDialog();
+  $('#sStats').onclick = () => statsDialog();
   $('#sCats').onclick = catsDialog;
   $('#sFavs').onclick = favsDialog;
   $('#sBak').onclick = backupDialog;
@@ -2351,7 +2381,7 @@ const IC = {
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
   starF: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
-  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>',
+  gear: '<path d="M19.08 9.84L21.35 9.84L21.35 14.16L19.08 14.16A7.4 7.4 0 0 1 18.53 15.47L18.53 15.47L20.14 17.09L17.09 20.14L15.47 18.53A7.4 7.4 0 0 1 14.16 19.08L14.16 19.08L14.16 21.35L9.84 21.35L9.84 19.08A7.4 7.4 0 0 1 8.53 18.53L8.53 18.53L6.91 20.14L3.86 17.09L5.47 15.47A7.4 7.4 0 0 1 4.92 14.16L4.92 14.16L2.65 14.16L2.65 9.84L4.92 9.84A7.4 7.4 0 0 1 5.47 8.53L5.47 8.53L3.86 6.91L6.91 3.86L8.53 5.47A7.4 7.4 0 0 1 9.84 4.92L9.84 4.92L9.84 2.65L14.16 2.65L14.16 4.92A7.4 7.4 0 0 1 15.47 5.47L15.47 5.47L17.09 3.86L20.14 6.91L18.53 8.53A7.4 7.4 0 0 1 19.08 9.84Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3"/>',
   list: '<path d="M4 6.5h16M4 12h16M4 17.5h11"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
@@ -2391,6 +2421,7 @@ const IC = {
   fwd10:
     '<path d="M19.5 12A7.5 7.5 0 1112 4.5h4"/><path d="M13.5 1.8l2.9 2.8-2.9 2.8"/><text x="12" y="15.6" font-size="7" font-family="sans-serif" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">10</text>',
   stack: '<path d="M4 6h13M4 11h13M4 16h7"/><path d="M15.5 14v6.5l5-3.2z" fill="currentColor" stroke="none"/>',
+  ball: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l3.3 2.4-1.3 3.9H10l-1.3-3.9z"/><path d="M12 3.5v4.1M15.3 10l3.9-1.2M14 13.9l2.4 3.4M10 13.9l-2.4 3.4M8.7 10L4.8 8.8"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
 };
 const seg = (v, cls) => {
@@ -2508,7 +2539,14 @@ Object.assign(PT, {
   'More channels': 'Mais canais',
   'Tap or swipe up': 'Toque ou deslize para cima',
   'Press ◀ on the remote': 'Carrega ◀ no comando',
-  Style: 'Estilo',
+  Style: 'Estilo dos menus',
+  Glass: 'Vidro',
+  Signal: 'Ciano',
+  Phosphor: 'Verde-água',
+  Amber: 'Âmbar',
+  Ember: 'Laranja',
+  Neon: 'Violeta',
+  'Advanced: your own OpenSubtitles account': 'Avançado: a tua conta do OpenSubtitles',
   'Circuit (electronic)': 'Circuito (eletrónico)',
   Soft: 'Suave',
   'Live TV': 'TV em direto',
@@ -2621,8 +2659,11 @@ function route() {
   document.body.dataset.view = view;
   document.body.dataset.mode = view === 'browse' ? S.mode : '';
   render();
-  if (gate) profGate(false);
-  else if (PGATE.open && view !== 'flix') {
+  if (gate) {
+    // with a single profile there is nobody to choose: go straight in
+    if (PROFS.list.length < 2) gatePass(PROFS.cur);
+    else profGate(false);
+  } else if (PGATE.open && view !== 'flix') {
     gateClosed();
     dlg.close();
   }
@@ -3004,7 +3045,7 @@ function openPanel(focusCur = true) {
       .map(c => {
         const nn = nowNext(c),
           pr = nn && nn.now ? Math.round(((Date.now() - nn.now.s) / (nn.now.e - nn.now.s)) * 100) : 0;
-        return `<button class="cpi ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="n">${seg(shownNum(c))}</span><span class="lgw">${logoHtml(c)}</span><span class="t"><b>${esc(c.name)}</b><small>${nn && nn.now ? esc(nn.now.t) : ''}</small>${nn && nn.now ? `<i class="pb"><i style="width:${pr}%"></i></i>` : ''}</span></button>`;
+        return `<button class="cpi ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="n">${seg(shownNum(c))}</span><span class="lgw">${logoHtml(c)}</span><span class="t"><b>${esc(chName(c))}</b><small>${nn && nn.now ? esc(nn.now.t) : ''}</small>${nn && nn.next ? `<small class="nx">${t('Next')} ${hm(nn.next.s)} · ${esc(nn.next.t)}</small>` : ''}${nn && nn.now ? `<i class="pb"><i style="width:${pr}%"></i></i>` : ''}</span></button>`;
       })
       .join('') || `<p class="mut" style="padding:20px">${t('Nothing found')}</p>`;
   $('#chPanel').hidden = false;
@@ -3064,7 +3105,7 @@ function openStrip() {
     .map(c => {
       const nn = nowNext(c),
         pr = nn && nn.now ? Math.round(((Date.now() - nn.now.s) / (nn.now.e - nn.now.s)) * 100) : 0;
-      return `<button class="csc ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="cl">${logoHtml(c)}</span><b><em>${seg(shownNum(c))}</em>${esc(c.name)}</b><small>${nn && nn.now ? esc(nn.now.t) : esc(c.group || '')}</small><i class="pb"><i style="width:${pr}%"></i></i></button>`;
+      return `<button class="csc ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="cl">${logoHtml(c)}</span><b><em>${seg(shownNum(c))}</em>${esc(chName(c))}</b><small>${nn && nn.now ? esc(nn.now.t) : esc(c.group || '')}</small>${nn && nn.next ? `<small class="nx">${t('Next')} ${hm(nn.next.s)} · ${esc(nn.next.t)}</small>` : ''}<i class="pb"><i style="width:${pr}%"></i></i></button>`;
     })
     .join('');
   $('#chStrip').hidden = false;
@@ -3393,13 +3434,11 @@ function renderHome() {
     <button class="tile t-mov t-flix" data-go="flix">${TRACE}${ic('film')}<b>AW<span class="fxr">FLIX</span></b>${ld ? `<small>${t('Loading your playlist…')}</small>` : `<small>${seg(M, 'cnt')} ${t('movies')} · ${seg(Se, 'cnt')} ${t('series')}</small>`}<span class="fxchips"><span data-go2="movies">${ic('film')} ${t('Movies')}</span><span data-go2="series">${ic('series')} ${t('Series')}</span></span></button>
     <div class="minis">
       <button class="mini" data-go="guide">${ic('guide')}<span>${t('TV guide')}</span></button>
-      <button class="mini" data-go="sports">${ic('tv')}<span>${t('Games')}</span></button>
-      <button class="mini" data-go="fav">${ic('star')}<span>${t('Favourites')}</span><small>${favList().length}</small></button>
-      <button class="mini" data-go="search">${ic('search')}<span>${t('Search')}</span></button>
-      <button class="mini" data-go="lists">${ic('stack')}<span>${t('Playlists')}</span><small>${S.sources.length}</small></button>
       <button class="mini" data-go="now">${ic('now')}<span>${t('On now')}</span></button>
-      <button class="mini" data-go="stats">${ic('chart')}<span>${t('Statistics')}</span></button>
-      <button class="mini" data-go="settings">${ic('gear')}<span>${t('Settings')}</span></button>
+      <button class="mini" data-go="sports">${ic('ball')}<span>${t('Games')}</span></button>
+      <button class="mini" data-go="fav">${ic('star')}<span>${t('Favourites')}</span><small>${favList().length}</small></button>
+      ${NATIVE && Capacitor.Plugins.ExtPlayer && Capacitor.Plugins.ExtPlayer.recSchedule ? `<button class="mini" data-go="recs">${ic('rec')}<span>${t('Recordings')}</span></button>` : `<button class="mini" data-go="search">${ic('search')}<span>${t('Search')}</span></button>`}
+      <button class="mini" data-go="lists">${ic('stack')}<span>${t('Playlists')}</span><small>${S.sources.length}</small></button>
     </div>
     <div class="acct"><div class="ah">${ic('user')}<div><b>${esc(src.name || '')}</b><small>${src.type === 'xtream' ? 'Xtream' : 'M3U'}${a && a.status ? ' · ' + esc(a.status) : ''}</small></div><button class="ib" id="hRef" aria-label="${t('Refresh')}">${ic('refresh')}</button></div><button class="btn hprof" id="hProf"><span class="pfav sm" style="background:${profCur().color}">${esc(profCur().name.charAt(0).toUpperCase())}</span> ${esc(profCur().name)}${kidsOn() ? ` · ${t('Kids')}` : ''}</button>
       ${a ? `<dl><dt>${t('Expires')}</dt><dd>${esc(exp)}</dd><dt>${t('Connections')}</dt><dd>${esc(a.act != null ? a.act : '–')} / ${esc(a.max || '–')}</dd></dl>` : `<dl><dt>${t('Live TV')}</dt><dd>${fmtN(L)}</dd><dt>${t('Movies')}</dt><dd>${fmtN(M)}</dd></dl>`}
@@ -3413,7 +3452,7 @@ function renderHome() {
         const g = b.dataset.go;
         if (g === 'guide') openGuide();
         else if (g === 'now') nowDialog();
-        else if (g === 'stats') statsDialog();
+        else if (g === 'recs') recsDialog();
         else if (g === 'sports') sportsDialog();
         else if (g === 'lists') listsDialog();
         else if (g === 'settings') settingsDialog();
@@ -3454,12 +3493,14 @@ const logoHtml = c =>
   c.logo
     ? `<img loading="lazy" decoding="async" src="${esc(c.logo)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'lg',textContent:${esc(JSON.stringify((c.name || '?').charAt(0)))}}))">`
     : `<span class="lg">${esc((c.name || '?').charAt(0))}</span>`;
+// "PT: RTP 1 HD" → "RTP 1 HD": the country tag providers put before every name only adds noise in the list
+const chName = c => String(c.name || '').replace(/^\s*[A-Z]{2,3}\s*(?:[:|»\-]|\|\|)\s*(?=\S)/, '') || c.name;
 function rowHtml(c) {
   const nn = nowNext(c),
     fav = S.favs.includes(c.key),
     n = shownNum(c),
     pr = nn && nn.now ? Math.round(((Date.now() - nn.now.s) / (nn.now.e - nn.now.s)) * 100) : 0;
-  return `<div class="ch ${S.cur && S.cur.key === c.key ? 'on' : ''}" tabindex="0" data-k="${c.key}"><span class="n">${seg(n)}</span><span class="lgw">${logoHtml(c)}</span><div class="t"><b>${esc(c.name)}</b><span>${nn && nn.now ? esc(nn.now.t) : esc(c.group || '')}</span>${nn && nn.now ? `<div class="pb"><i style="width:${pr}%"></i></div>` : ''}</div><span class="ctl2">${favEditing() ? `<button class="mv" data-mv="-1" data-k2="${c.key}" aria-label="Move up">${ic('up')}</button><button class="mv" data-mv="1" data-k2="${c.key}" aria-label="Move down">${ic('down')}</button>${S.group.startsWith('u:') ? `<button class="mv rmv" data-rm="${c.key}" aria-label="${t('Remove from list')}">${ic('close')}</button>` : ''}<span class="grip" data-g2="${c.key}" aria-hidden="true">${ic('grip')}</span>` : `<button class="star ${fav ? 'on' : ''}" data-s="${c.key}" aria-label="${t('Favourite')}">${ic(fav ? 'starF' : 'star')}</button>`}</span></div>`;
+  return `<div class="ch ${S.cur && S.cur.key === c.key ? 'on' : ''}" tabindex="0" data-k="${c.key}"><span class="n">${seg(n)}</span><span class="lgw">${logoHtml(c)}</span><div class="t"><b>${esc(chName(c))}</b><span>${nn && nn.now ? esc(nn.now.t) : esc(c.group || '')}</span>${nn && nn.now ? `<div class="pb"><i style="width:${pr}%"></i></div>` : ''}</div><span class="ctl2">${favEditing() ? `<button class="mv" data-mv="-1" data-k2="${c.key}" aria-label="Move up">${ic('up')}</button><button class="mv" data-mv="1" data-k2="${c.key}" aria-label="Move down">${ic('down')}</button>${S.group.startsWith('u:') ? `<button class="mv rmv" data-rm="${c.key}" aria-label="${t('Remove from list')}">${ic('close')}</button>` : ''}<span class="grip" data-g2="${c.key}" aria-hidden="true">${ic('grip')}</span>` : `<button class="star ${fav ? 'on' : ''}" data-s="${c.key}" aria-label="${t('Favourite')}">${ic(fav ? 'starF' : 'star')}</button>`}</span></div>`;
 }
 function posterHtml(c) {
   const pos = c.cont ? c.cpos : POS[c.key],
@@ -3610,7 +3651,8 @@ function catItems(tab) {
             n: L.keys.filter(x => S.byKey[x]).length,
             icon: 'stack'
           })),
-          [{ id: 'newlist', label: t('New list'), n: '', icon: 'plus' }]
+          [{ id: 'newlist', label: t('New list'), n: '', icon: 'plus' }],
+          [{ id: 'sep', label: t('Categories'), n: '' }]
         )
       : [
           { id: GDEF[tab], label: t('All'), n },
@@ -3624,7 +3666,9 @@ function renderBrowse() {
   const items = catItems(S.mode),
     cur = items.find(x => x.id === S.group) || items[0];
   const item = it =>
-    `<button data-g="${esc(it.id)}" class="${S.group === it.id ? 'on' : ''}">${it.icon ? ic(it.icon) : ''}<span>${esc(it.label)}</span><small>${it.n === '' ? '' : fmtN(it.n)}</small></button>`;
+    it.id === 'sep'
+      ? `<p class="gsep">${esc(it.label)}</p>`
+      : `<button data-g="${esc(it.id)}" class="${S.group === it.id ? 'on' : ''}">${it.icon ? ic(it.icon) : ''}<span>${esc(it.label)}</span><small>${it.n === '' ? '' : fmtN(it.n)}</small></button>`;
   $('#groups').innerHTML =
     (items.length > 14
       ? `<label class="gq">${ic('search')}<input id="gq" placeholder="${t('Filter categories…')}"></label>`
@@ -3711,7 +3755,7 @@ function renderList() {
   }
   if (!l.length && S.group === 'fav' && S.mode === 'live' && !S.q.trim()) {
     box.classList.remove('grid', 'vhome');
-    box.innerHTML = `<div class="empty">${ic('star')}<h3>${t('No favourites yet')}</h3><p>${t('Tap the star next to a channel, or import a list.')}</p><button class="btn p" id="favIo">${ic('stack')} ${t('Import favourites (JSON)')}</button></div>`;
+    box.innerHTML = `<div class="empty">${ic('star')}<h3>${t('No favourites yet')}</h3><p>${t('Tap the star next to a channel, or import a list.')}</p><button class="btn p" id="favIo">${ic('stack')} ${t('Import favourites')}</button></div>`;
     $('#favIo', box).onclick = favsDialog;
     return;
   }
@@ -3751,7 +3795,7 @@ function renderList() {
   const UL = curUList();
   const ftools =
     !grid && isOrdList(S.group) && !S.q.trim()
-      ? `<div class="ftools"><b>${esc(UL ? UL.name : t('Favourites'))}</b><small>${fmtN(l.length)}</small><span class="gap"></span>${S.favEdit ? `<span class="mut fhint">${t(isTouch() ? 'Drag ⋮⋮ or use the arrows' : 'OK picks a channel, ▲ ▼ move it, OK drops it')}</span>` : ''}${UL ? `<button class="btn sm" id="ulRen">${ic('edit')} ${t('Rename')}</button><button class="btn sm" id="ulDel">${ic('close')} ${t('Delete list')}</button>` : `<button class="btn sm" id="favIo" aria-label="${t('Import / export favourites')}">${ic('stack')} JSON</button>`}<button class="btn sm ${S.favEdit ? 'p' : ''}" id="favEd">${ic(S.favEdit ? 'check' : 'edit')} ${t(S.favEdit ? 'Done' : 'Edit order')}</button></div>`
+      ? `<div class="ftools"><b>${esc(UL ? UL.name : t('Favourites'))}</b><small>${fmtN(l.length)}</small><span class="gap"></span>${S.favEdit ? `<span class="mut fhint">${t(isTouch() ? 'Drag ⋮⋮ or use the arrows' : 'OK picks a channel, ▲ ▼ move it, OK drops it')}</span>` : ''}${UL ? `<button class="btn sm" id="ulRen">${ic('edit')} ${t('Rename')}</button><button class="btn sm" id="ulDel">${ic('close')} ${t('Delete list')}</button>` : `<button class="btn sm" id="favIo" aria-label="${t('Import / export favourites')}">${ic('stack')} ${t('Import / export')}</button>`}<button class="btn sm ${S.favEdit ? 'p' : ''}" id="favEd">${ic(S.favEdit ? 'check' : 'edit')} ${t(S.favEdit ? 'Done' : 'Edit order')}</button></div>`
       : '';
   box.innerHTML =
     ftools +
@@ -5464,7 +5508,7 @@ function sportsDialog() {
     (new Date(e.s).toDateString() === today ? '' : t('tomorrow') + ' ') +
     hm(e.s);
   openDlg(
-    `<div class="gh"><h2>${ic('tv')} ${t('Games')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div>` +
+    `<div class="gh"><h2>${ic('ball')} ${t('Games')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div>` +
       (list.length
         ? `<p class="mut">${t('Next 24 hours, from the TV guide. Choose a game to watch it or to be reminded.')}</p>${list.some(e => e.s <= now) ? `<button class="btn" id="spMv">${ic('stack')} ${t('Watch several games at once')}</button>` : ''}<div class="catlist sports">${list
             .map(
@@ -5505,7 +5549,7 @@ function sportsDialog() {
   }, 40);
 }
 Object.assign(PT, {
-  Games: 'Jogos',
+  Games: 'Desporto',
   tomorrow: 'amanhã',
   'Next 24 hours, from the TV guide. Choose a game to watch it or to be reminded.':
     'Próximas 24 horas, a partir do guia de TV. Escolhe um jogo para o ver ou para seres avisado.',
@@ -6438,7 +6482,7 @@ Object.assign(PT, {
   'Playing on the TV': 'A dar na TV',
   'No Chromecast found on this network': 'Nenhum Chromecast encontrado nesta rede',
   'This cannot be sent to the TV': 'Isto não pode ser enviado para a TV',
-  'On now': 'Agora na TV',
+  'On now': 'A dar agora',
   Statistics: 'Estatísticas',
   Downloads: 'Descarregados',
   Download: 'Descarregar',
@@ -8327,7 +8371,7 @@ const C = {
     })()
 };
 Object.assign(PT, {
-  'Google account': 'Conta',
+  'Google account': 'Conta e subscrição',
   'Sign in with email': 'Entrar com email',
   'Sign in': 'Entrar',
   'No internet connection. Try again.': 'Sem ligação à internet. Tenta outra vez.',
@@ -8361,7 +8405,7 @@ Object.assign(PT, {
   'Sent. Look at the TV.': 'Enviado. Olha para a TV.',
   'The code has 8 letters/numbers': 'O código tem 8 letras/números',
   'On your phone, open AWplayer (app or website), sign in with Google, then Settings → Google account → Send to a TV, and type this code:':
-    'No telemóvel, abre o AWplayer (app ou site), entra na tua conta e vai a Definições → Conta → Enviar para uma TV, e escreve este código:',
+    'No telemóvel, abre o AWplayer (app ou site), entra na tua conta e vai a Definições → Geral → Conta e subscrição → Enviar para uma TV, e escreve este código:',
   'Waiting for your phone…': 'À espera do telemóvel…',
   'The code expired. Open it again for a new one.': 'O código expirou. Abre outra vez para teres um novo.',
   'Playlists in your account': 'Listas na tua conta',
@@ -9838,11 +9882,12 @@ Object.assign(PT, {
   'Recording cancelled': 'Gravação cancelada',
   'Could not schedule the recording': 'Não foi possível agendar a gravação',
   'Scheduled recordings': 'Gravações agendadas',
+  Recordings: 'Gravações',
   Recording: 'A gravar',
   'Saved in Movies / AntunesPlayer on this device. Each recording uses one connection of your IPTV account.':
     'Ficam guardadas em Filmes / AntunesPlayer neste aparelho. Cada gravação usa uma ligação da tua conta de IPTV.',
   'Nothing scheduled. Open a programme in the TV guide or in Games and choose Record.':
-    'Nada agendado. Abre um programa no Guia de TV ou em Jogos e escolhe Gravar.'
+    'Nada agendado. Abre um programa no Guia de TV ou em Desporto e escolhe Gravar.'
 });
 
 // ===== src/29-start.js =====

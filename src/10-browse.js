@@ -35,7 +35,8 @@ function catItems(tab) {
             n: L.keys.filter(x => S.byKey[x]).length,
             icon: 'stack'
           })),
-          [{ id: 'newlist', label: t('New list'), n: '', icon: 'plus' }]
+          [{ id: 'newlist', label: t('New list'), n: '', icon: 'plus' }],
+          [{ id: 'sep', label: t('Categories'), n: '' }]
         )
       : [
           { id: GDEF[tab], label: t('All'), n },
@@ -49,7 +50,9 @@ function renderBrowse() {
   const items = catItems(S.mode),
     cur = items.find(x => x.id === S.group) || items[0];
   const item = it =>
-    `<button data-g="${esc(it.id)}" class="${S.group === it.id ? 'on' : ''}">${it.icon ? ic(it.icon) : ''}<span>${esc(it.label)}</span><small>${it.n === '' ? '' : fmtN(it.n)}</small></button>`;
+    it.id === 'sep'
+      ? `<p class="gsep">${esc(it.label)}</p>`
+      : `<button data-g="${esc(it.id)}" class="${S.group === it.id ? 'on' : ''}">${it.icon ? ic(it.icon) : ''}<span>${esc(it.label)}</span><small>${it.n === '' ? '' : fmtN(it.n)}</small></button>`;
   $('#groups').innerHTML =
     (items.length > 14
       ? `<label class="gq">${ic('search')}<input id="gq" placeholder="${t('Filter categories…')}"></label>`
@@ -136,7 +139,7 @@ function renderList() {
   }
   if (!l.length && S.group === 'fav' && S.mode === 'live' && !S.q.trim()) {
     box.classList.remove('grid', 'vhome');
-    box.innerHTML = `<div class="empty">${ic('star')}<h3>${t('No favourites yet')}</h3><p>${t('Tap the star next to a channel, or import a list.')}</p><button class="btn p" id="favIo">${ic('stack')} ${t('Import favourites (JSON)')}</button></div>`;
+    box.innerHTML = `<div class="empty">${ic('star')}<h3>${t('No favourites yet')}</h3><p>${t('Tap the star next to a channel, or import a list.')}</p><button class="btn p" id="favIo">${ic('stack')} ${t('Import favourites')}</button></div>`;
     $('#favIo', box).onclick = favsDialog;
     return;
   }
@@ -176,7 +179,7 @@ function renderList() {
   const UL = curUList();
   const ftools =
     !grid && isOrdList(S.group) && !S.q.trim()
-      ? `<div class="ftools"><b>${esc(UL ? UL.name : t('Favourites'))}</b><small>${fmtN(l.length)}</small><span class="gap"></span>${S.favEdit ? `<span class="mut fhint">${t(isTouch() ? 'Drag ⋮⋮ or use the arrows' : 'OK picks a channel, ▲ ▼ move it, OK drops it')}</span>` : ''}${UL ? `<button class="btn sm" id="ulRen">${ic('edit')} ${t('Rename')}</button><button class="btn sm" id="ulDel">${ic('close')} ${t('Delete list')}</button>` : `<button class="btn sm" id="favIo" aria-label="${t('Import / export favourites')}">${ic('stack')} JSON</button>`}<button class="btn sm ${S.favEdit ? 'p' : ''}" id="favEd">${ic(S.favEdit ? 'check' : 'edit')} ${t(S.favEdit ? 'Done' : 'Edit order')}</button></div>`
+      ? `<div class="ftools"><b>${esc(UL ? UL.name : t('Favourites'))}</b><small>${fmtN(l.length)}</small><span class="gap"></span>${S.favEdit ? `<span class="mut fhint">${t(isTouch() ? 'Drag ⋮⋮ or use the arrows' : 'OK picks a channel, ▲ ▼ move it, OK drops it')}</span>` : ''}${UL ? `<button class="btn sm" id="ulRen">${ic('edit')} ${t('Rename')}</button><button class="btn sm" id="ulDel">${ic('close')} ${t('Delete list')}</button>` : `<button class="btn sm" id="favIo" aria-label="${t('Import / export favourites')}">${ic('stack')} ${t('Import / export')}</button>`}<button class="btn sm ${S.favEdit ? 'p' : ''}" id="favEd">${ic(S.favEdit ? 'check' : 'edit')} ${t(S.favEdit ? 'Done' : 'Edit order')}</button></div>`
       : '';
   box.innerHTML =
     ftools +

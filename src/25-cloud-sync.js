@@ -44,7 +44,7 @@ const C = {
     })()
 };
 Object.assign(PT, {
-  'Google account': 'Conta',
+  'Google account': 'Conta e subscrição',
   'Sign in with email': 'Entrar com email',
   'Sign in': 'Entrar',
   'No internet connection. Try again.': 'Sem ligação à internet. Tenta outra vez.',
@@ -78,7 +78,7 @@ Object.assign(PT, {
   'Sent. Look at the TV.': 'Enviado. Olha para a TV.',
   'The code has 8 letters/numbers': 'O código tem 8 letras/números',
   'On your phone, open AWplayer (app or website), sign in with Google, then Settings → Google account → Send to a TV, and type this code:':
-    'No telemóvel, abre o AWplayer (app ou site), entra na tua conta e vai a Definições → Conta → Enviar para uma TV, e escreve este código:',
+    'No telemóvel, abre o AWplayer (app ou site), entra na tua conta e vai a Definições → Geral → Conta e subscrição → Enviar para uma TV, e escreve este código:',
   'Waiting for your phone…': 'À espera do telemóvel…',
   'The code expired. Open it again for a new one.': 'O código expirou. Abre outra vez para teres um novo.',
   'Playlists in your account': 'Listas na tua conta',

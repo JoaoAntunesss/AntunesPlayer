@@ -74,8 +74,11 @@ function route() {
   document.body.dataset.view = view;
   document.body.dataset.mode = view === 'browse' ? S.mode : '';
   render();
-  if (gate) profGate(false);
-  else if (PGATE.open && view !== 'flix') {
+  if (gate) {
+    // with a single profile there is nobody to choose: go straight in
+    if (PROFS.list.length < 2) gatePass(PROFS.cur);
+    else profGate(false);
+  } else if (PGATE.open && view !== 'flix') {
     gateClosed();
     dlg.close();
   }

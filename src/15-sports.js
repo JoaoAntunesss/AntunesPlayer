@@ -45,7 +45,7 @@ function sportsDialog() {
     (new Date(e.s).toDateString() === today ? '' : t('tomorrow') + ' ') +
     hm(e.s);
   openDlg(
-    `<div class="gh"><h2>${ic('tv')} ${t('Games')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div>` +
+    `<div class="gh"><h2>${ic('ball')} ${t('Games')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div>` +
       (list.length
         ? `<p class="mut">${t('Next 24 hours, from the TV guide. Choose a game to watch it or to be reminded.')}</p>${list.some(e => e.s <= now) ? `<button class="btn" id="spMv">${ic('stack')} ${t('Watch several games at once')}</button>` : ''}<div class="catlist sports">${list
             .map(
@@ -86,7 +86,7 @@ function sportsDialog() {
   }, 40);
 }
 Object.assign(PT, {
-  Games: 'Jogos',
+  Games: 'Desporto',
   tomorrow: 'amanhã',
   'Next 24 hours, from the TV guide. Choose a game to watch it or to be reminded.':
     'Próximas 24 horas, a partir do guia de TV. Escolhe um jogo para o ver ou para seres avisado.',

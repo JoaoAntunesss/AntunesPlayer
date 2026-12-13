@@ -249,7 +249,7 @@ function openPanel(focusCur = true) {
       .map(c => {
         const nn = nowNext(c),
           pr = nn && nn.now ? Math.round(((Date.now() - nn.now.s) / (nn.now.e - nn.now.s)) * 100) : 0;
-        return `<button class="cpi ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="n">${seg(shownNum(c))}</span><span class="lgw">${logoHtml(c)}</span><span class="t"><b>${esc(c.name)}</b><small>${nn && nn.now ? esc(nn.now.t) : ''}</small>${nn && nn.now ? `<i class="pb"><i style="width:${pr}%"></i></i>` : ''}</span></button>`;
+        return `<button class="cpi ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="n">${seg(shownNum(c))}</span><span class="lgw">${logoHtml(c)}</span><span class="t"><b>${esc(chName(c))}</b><small>${nn && nn.now ? esc(nn.now.t) : ''}</small>${nn && nn.next ? `<small class="nx">${t('Next')} ${hm(nn.next.s)} · ${esc(nn.next.t)}</small>` : ''}${nn && nn.now ? `<i class="pb"><i style="width:${pr}%"></i></i>` : ''}</span></button>`;
       })
       .join('') || `<p class="mut" style="padding:20px">${t('Nothing found')}</p>`;
   $('#chPanel').hidden = false;
@@ -309,7 +309,7 @@ function openStrip() {
     .map(c => {
       const nn = nowNext(c),
         pr = nn && nn.now ? Math.round(((Date.now() - nn.now.s) / (nn.now.e - nn.now.s)) * 100) : 0;
-      return `<button class="csc ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="cl">${logoHtml(c)}</span><b><em>${seg(shownNum(c))}</em>${esc(c.name)}</b><small>${nn && nn.now ? esc(nn.now.t) : esc(c.group || '')}</small><i class="pb"><i style="width:${pr}%"></i></i></button>`;
+      return `<button class="csc ${S.cur && S.cur.key === c.key ? 'on' : ''}" data-k="${c.key}"><span class="cl">${logoHtml(c)}</span><b><em>${seg(shownNum(c))}</em>${esc(chName(c))}</b><small>${nn && nn.now ? esc(nn.now.t) : esc(c.group || '')}</small>${nn && nn.next ? `<small class="nx">${t('Next')} ${hm(nn.next.s)} · ${esc(nn.next.t)}</small>` : ''}<i class="pb"><i style="width:${pr}%"></i></i></button>`;
     })
     .join('');
   $('#chStrip').hidden = false;
