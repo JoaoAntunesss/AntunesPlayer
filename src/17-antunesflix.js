@@ -87,6 +87,7 @@ function wireSeeAll(root) {
       (b.onclick = () => {
         S.flixCat = null;
         S.flixGenre = S.flixGenre === b.dataset.gen && b.closest('.fxgen') ? '' : b.dataset.gen;
+        S.flixKind = 'all';
         renderFlix();
         const bx = $('#vFlix');
         if (bx) bx.scrollTop = 0;

@@ -271,9 +271,13 @@ function renderFlix() {
       ? `<div class="fxgrid">${mine.map(posterHtml).join('')}</div>`
       : `<div class="empty"><p>${t('Your list is empty. Add films and series with the star.')}</p></div>`;
   } else if (S.flixGenre) {
+    // plataforma ou género: Tudo / Filmes / Séries, como no catálogo
     const g = GENRES.find(x => x[0] === S.flixGenre),
-      list = all.filter(c => genreOf(c).includes(S.flixGenre));
-    body = provHeadHtml(S.flixGenre, list.length) + fxGridHtml(t(g ? g[1] : ''), list, false);
+      gl = all.filter(c => genreOf(c).includes(S.flixGenre)),
+      both = gl.some(c => c.kind === 'vod') && gl.some(c => c.kind === 'series'),
+      ck = both ? FLIX_KINDS[S.flixKind] || FLIX_KINDS.all : FLIX_KINDS.all,
+      list = gl.filter(c => ck.includes(c.kind));
+    body = provHeadHtml(S.flixGenre, gl.length) + fxGridHtml(t(g ? g[1] : ''), list, both);
   } else {
     const cw = contFor(kinds),
       rows = [
