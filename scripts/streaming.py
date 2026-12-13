@@ -63,6 +63,22 @@ for kind in ('movie', 'tv'):
             if p.get('logo_path'):
                 logos['p-apple'] = (0, 'https://image.tmdb.org/t/p/w154' + p['logo_path'])
 print({k: sorted(v) for k, v in ids.items()})
+# services with no titles or no logo in Portugal (Paramount+, Pluto TV, FilmBox+, TVI Player...): take their official
+# logo from the same TMDB list in other countries, so the "By service" row shows it when the playlist has them
+for ours, pat in SERVICES:
+    if ours in logos:
+        continue
+    for reg in ('ES', 'BR', 'US', 'GB', 'FR', 'DE', 'IT'):
+        for kind in ('movie', 'tv'):
+            for p in get(f'/watch/providers/{kind}', watch_region=reg)['results']:
+                if re.search(pat, p['provider_name'].lower()) and p.get('logo_path'):
+                    logos[ours] = (999, 'https://image.tmdb.org/t/p/w154' + p['logo_path'])
+                    break
+            if ours in logos:
+                break
+        if ours in logos:
+            break
+print('logos', sorted(logos))
 
 # the free services have huge catalogues: keep their most popular titles, so the file stays small
 MAXP = {'p-pluto': 60, 'p-plex': 60, 'p-rakuten': 60}
