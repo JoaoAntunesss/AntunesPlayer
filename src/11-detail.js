@@ -107,6 +107,7 @@ function serResume(c) {
   if (i < 0) return Object.assign({ first: true }, all[0]);
   const x = all[i];
   if (POS[x.ep.key]) return Object.assign({ resume: POS[x.ep.key] }, x);
+  if (!SEEN[x.ep.key]) return Object.assign({ cont: true }, x); // not finished: the same episode, never the next one
   return all[i + 1] ? Object.assign({ next: true }, all[i + 1]) : Object.assign({ again: true }, all[0]);
 }
 function serPlayBtn(c) {

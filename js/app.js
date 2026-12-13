@@ -1124,7 +1124,10 @@ async function play(c, isRetry) {
     planoShow(); // free day over and not paid
     return;
   }
-  if (S.cur && S.cur.key !== c.key) S.last = S.cur.key;
+  if (S.cur && S.cur.key !== c.key) {
+    if (S.cur.kind !== 'live') savePos(); // keep the exact time of what was playing before switching
+    S.last = S.cur.key;
+  }
   if (!isRetry) {
     retried = false;
   }
@@ -2149,6 +2152,7 @@ function applyLook() {
 
 // ===== src/05-player-extras.js =====
 /* ---------- player extras: pause, seek, resume, tracks, aspect, PiP ---------- */
+Object.assign(PT, { 'Connection lost, resuming…': 'A ligação caiu, a retomar…' });
 const POS = LS.get('ap.pos', {}),
   DUR = LS.get('ap.dur', {});
 let posT = 0;
@@ -2208,7 +2212,10 @@ function savePos() {
   }
   saveWatch();
   const ks = Object.keys(POS);
-  if (ks.length > 300) delete POS[ks[0]];
+  if (ks.length > 300) {
+    const old = ks.filter(x => x !== k).sort((a, b) => (WTS[a] || 0) - (WTS[b] || 0))[0];
+    if (old) delete POS[old];
+  }
   LS.set('ap.pos', POS);
 }
 v.addEventListener('timeupdate', () => {
@@ -2221,7 +2228,20 @@ v.addEventListener('timeupdate', () => {
     savePos();
   }
 });
+let endRetry = { k: '', n: 0 };
 v.addEventListener('ended', () => {
+  const c = S.cur;
+  if (c && isVodNow() && isFinite(v.duration) && v.currentTime < v.duration - Math.max(30, v.duration * 0.06)) {
+    savePos();
+    if (endRetry.k !== c.key) endRetry = { k: c.key, n: 0 };
+    if (endRetry.n++ < 3) {
+      toast(t('Connection lost, resuming…'));
+      setTimeout(() => {
+        if (S.cur === c) play(c, true);
+      }, 1500);
+    }
+    return;
+  }
   if (isVodNow()) {
     markSeen(S.cur);
     if (S.cur.ser) SLAST[S.cur.ser] = { k: S.cur.key, t: Date.now() };
@@ -3348,7 +3368,7 @@ function contList() {
       sr = S.byKey[sk];
     if (!ep || seenSer[sk]) return;
     seenSer[sk] = 1;
-    const nx = !POS[l.k] && l.next && EPS[l.next],
+    const nx = !POS[l.k] && SEEN[l.k] && l.next && EPS[l.next],
       cur = nx || ep,
       lab = epLabel(cur);
     const card = Object.assign({}, sr || ep, {
@@ -4117,6 +4137,7 @@ function serResume(c) {
   if (i < 0) return Object.assign({ first: true }, all[0]);
   const x = all[i];
   if (POS[x.ep.key]) return Object.assign({ resume: POS[x.ep.key] }, x);
+  if (!SEEN[x.ep.key]) return Object.assign({ cont: true }, x); // not finished: the same episode, never the next one
   return all[i + 1] ? Object.assign({ next: true }, all[i + 1]) : Object.assign({ again: true }, all[0]);
 }
 function serPlayBtn(c) {

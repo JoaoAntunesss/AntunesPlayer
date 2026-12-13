@@ -165,7 +165,10 @@ async function play(c, isRetry) {
     planoShow(); // free day over and not paid
     return;
   }
-  if (S.cur && S.cur.key !== c.key) S.last = S.cur.key;
+  if (S.cur && S.cur.key !== c.key) {
+    if (S.cur.kind !== 'live') savePos(); // keep the exact time of what was playing before switching
+    S.last = S.cur.key;
+  }
   if (!isRetry) {
     retried = false;
   }

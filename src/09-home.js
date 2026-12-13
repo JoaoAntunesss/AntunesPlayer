@@ -80,7 +80,7 @@ function contList() {
       sr = S.byKey[sk];
     if (!ep || seenSer[sk]) return;
     seenSer[sk] = 1;
-    const nx = !POS[l.k] && l.next && EPS[l.next],
+    const nx = !POS[l.k] && SEEN[l.k] && l.next && EPS[l.next],
       cur = nx || ep,
       lab = epLabel(cur);
     const card = Object.assign({}, sr || ep, {
