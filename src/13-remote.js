@@ -132,7 +132,87 @@ function settingsNav(k, cur) {
   if (foot.includes(cur) && k === 'ArrowUp') return go(items[items.length - 1] || tab);
   return false;
 }
+/* Long lists (channels, favourites, categories, the channel panel): ▲ ▼ go to the next row directly, without measuring
+   every button on the screen, and ▶ ◀ go in and out of the buttons of a row (the star). Holding ▲ ▼ places the list at
+   once; steps that arrive while the TV is still drawing are added to the next one, so the speed stays the same and the
+   chosen row never leaves the screen. */
+const ROWS = '#list .ch, #sres .ch, #cpList .cpi, #groups .cats button, .catlist button';
+let navHeld = false,
+  navT = 0,
+  navSkip = 0,
+  heldT = 0;
+document.addEventListener(
+  'keydown',
+  e => {
+    navHeld = e.repeat;
+    if (!navHeld) navSkip = 0;
+  },
+  true
+);
+// true while the last step of a held key is still being drawn: that repeat is counted instead of piling up
+function navBusy() {
+  const now = performance.now();
+  if (navT && now - navT < 250) {
+    navSkip++;
+    return true;
+  }
+  navT = now;
+  requestAnimationFrame(() => setTimeout(() => (navT = 0)));
+  return false;
+}
+function goRow(el) {
+  const box = el.parentElement;
+  if (navHeld) {
+    // no colour or position transitions while flying through the list
+    box.classList.add('held');
+    clearTimeout(heldT);
+    heldT = setTimeout(() => $$('.held').forEach(x => x.classList.remove('held')), 220);
+  }
+  el.focus({ preventScroll: true });
+  if (document.body.classList.contains('tv') && !el.closest('dialog')) tvGlide(el, navHeld);
+  else el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+function listNav(k) {
+  const cur = document.activeElement,
+    row = cur && cur.closest && cur.closest(ROWS);
+  if (!row) return false;
+  if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const btns = row.matches('.ch') ? $$('button', row).filter(b => !b.disabled && b.getClientRects().length) : [],
+      i = btns.indexOf(cur),
+      to = k === 'ArrowRight' ? btns[i + 1] : i > 0 ? btns[i - 1] : i === 0 ? row : null;
+    if (to) {
+      to.focus({ preventScroll: true });
+      return true;
+    }
+    // ◀ from the channels lands on the category that is open
+    const on = k === 'ArrowLeft' && row.closest('#list') && $('#groups .cats button.on');
+    return !!on && on.getClientRects().length > 0 && goRow(on);
+  }
+  if (navHeld && navBusy()) return true;
+  const down = k === 'ArrowDown',
+    step = el => {
+      do el = down ? el.nextElementSibling : el.previousElementSibling;
+      while (el && (el.matches('.gsep') || el.style.display === 'none')); // headings and filtered-out rows
+      return el && el.matches(ROWS + ', .more') ? el : null;
+    };
+  let n = step(row);
+  for (let more = navHeld ? Math.min(navSkip, 5) : 0; more > 0 && n && !n.matches('.more'); more--) {
+    const x = step(n);
+    if (!x) break;
+    n = x;
+  }
+  navSkip = 0;
+  if (n && n.matches('.more')) {
+    n.click(); // the next rows load by themselves
+    return true;
+  }
+  if (n) return goRow(n);
+  // a held key stops at the ends of the list
+  return navHeld && !row.closest('#sres');
+}
 function spatial(k, scope) {
+  if (listNav(k)) return true;
   if (
     scope === dlg &&
     dlg.classList.contains('settings') &&
@@ -145,7 +225,7 @@ function spatial(k, scope) {
   // The buttons sit inside the card's box, so the search below (only things past the card's edge) could never reach them.
   if (cur0 && cur0 !== document.body && (k === 'ArrowDown' || k === 'ArrowUp')) {
     const usable = el => !el.disabled && el.getClientRects().length > 0;
-    if (k === 'ArrowDown' && cur0.matches('[tabindex="0"]')) {
+    if (k === 'ArrowDown' && cur0.matches('[tabindex="0"]:not(.ch)')) {
       const inner = $$('button', cur0).filter(usable)[0];
       if (inner) {
         inner.focus({ preventScroll: true });
@@ -186,11 +266,16 @@ function spatial(k, scope) {
     root !== document && !scope
       ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el))
       : [];
+  // from a list row, the other rows (and every star in them) are not candidates: measuring them is what was slow
+  const myRow = cur0 && cur0.closest && cur0.closest(ROWS),
+    myList = myRow && myRow.parentElement;
   const cur = cur0,
     els = $$('button, [tabindex="0"], input, select', root)
       .concat(extra)
       .filter(el => {
         if (el.disabled || el.closest('[hidden]')) return false;
+        if (myList && el !== cur0 && myList.contains(el) && el.closest(ROWS)) return false;
+        if (el.tagName === 'BUTTON' && el !== cur0 && el.parentElement.closest('.ch')) return false;
         if (!scope && dlg.contains(el)) return false;
         if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand'))
           return false;
@@ -264,8 +349,8 @@ function spatial(k, scope) {
 }
 // TV: glide like the big streaming apps — a row slides so the chosen item sits at its start,
 // and the page slides so the chosen row sits near the top (the hero stays whole while you are in it)
-function tvGlide(el) {
-  const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function tvGlide(el, now) {
+  const smooth = now || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   let row = null;
   for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
     const cs = getComputedStyle(sc),

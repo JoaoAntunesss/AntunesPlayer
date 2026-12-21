@@ -251,6 +251,7 @@ function wireItems(box) {
       pick(S.byKey[r.dataset.k]);
     };
     r.onkeydown = e => {
+      if (e.target !== r) return; // the star and the arrows inside the row do their own job
       if (favEditing()) {
         if (e.key === 'Enter') {
           e.preventDefault();

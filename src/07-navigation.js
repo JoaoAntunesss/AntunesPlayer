@@ -82,6 +82,7 @@ function route() {
     gateClosed();
     dlg.close();
   }
+  if (view === 'search') searchWarm();
   if (view === 'search') setTimeout(() => $('#q').focus(), 50);
   if (S.set.tv) setTimeout(tvFocus, 30);
 }

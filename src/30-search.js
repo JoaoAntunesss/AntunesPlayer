@@ -23,6 +23,18 @@ function searchKey(c) {
   }
   return k;
 }
+// Opening the search prepares the titles a few at a time, so the first letters answer at once even with a big playlist
+function searchWarm() {
+  const all = S.vis;
+  let i = 0;
+  const go = () => {
+    if (S.view !== 'search' || all !== S.vis) return;
+    const end = performance.now() + 8;
+    while (i < all.length && performance.now() < end) searchKey(all[i++]);
+    if (i < all.length) setTimeout(go, 4);
+  };
+  setTimeout(go, 120);
+}
 // true when a and b differ by at most `max` edits (insert, delete, change, or swap of two letters)
 function near(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return false;

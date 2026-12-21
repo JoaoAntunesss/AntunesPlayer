@@ -2687,6 +2687,7 @@ function route() {
     gateClosed();
     dlg.close();
   }
+  if (view === 'search') searchWarm();
   if (view === 'search') setTimeout(() => $('#q').focus(), 50);
   if (S.set.tv) setTimeout(tvFocus, 30);
 }
@@ -3539,6 +3540,7 @@ function wireItems(box) {
       pick(S.byKey[r.dataset.k]);
     };
     r.onkeydown = e => {
+      if (e.target !== r) return; // the star and the arrows inside the row do their own job
       if (favEditing()) {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -3683,6 +3685,9 @@ function catItems(tab) {
   );
 }
 function renderBrowse() {
+  const ag = document.activeElement && document.activeElement.closest('#groups .cats button'),
+    agId = ag && ag.dataset.g,
+    agTop = $('#groups').scrollTop;
   const items = catItems(S.mode),
     cur = items.find(x => x.id === S.group) || items[0];
   const item = it =>
@@ -3724,8 +3729,17 @@ function renderBrowse() {
     S.shown = 250;
     renderBrowse();
     $('#list').scrollTop = 0;
+    // with the remote, choosing a category goes on to its channels
+    if (S.set.tv && lastInput === 'key') {
+      const f = $('#list .ch, #list .pc');
+      if (f) f.focus({ preventScroll: true });
+    }
   };
-  $$('#groups .cats button').forEach(b => (b.onclick = () => pickG(b.dataset.g)));
+  $$('#groups .cats button').forEach(b => {
+    b.onclick = () => pickG(b.dataset.g);
+    if (b.dataset.g === agId) b.focus({ preventScroll: true });
+  });
+  $('#groups').scrollTop = agTop;
   const gq = $('#gq');
   if (gq)
     gq.oninput = () => {
@@ -3764,7 +3778,24 @@ function renderBrowse() {
   }
 }
 const sideEmpty = () => `<div class="sempty">${ic('tv')}<p>${t('Pick a channel')}</p></div>`;
+// Drawing the list again (a star, the guide arriving, a quiet refresh) keeps the remote where it was
 function renderList() {
+  const box = $('#list'),
+    ae = document.activeElement,
+    row = ae && ae.closest('#list .ch, #list .pc');
+  if (!row) return drawList();
+  const at = $$('.ch, .pc', box).indexOf(row),
+    k = row.dataset.k,
+    star = ae.matches('.star'),
+    top = box.scrollTop;
+  drawList();
+  const rows = $$('.ch, .pc', box),
+    r = rows.find(x => x.dataset.k === k) || rows[Math.min(at, rows.length - 1)];
+  if (!r) return;
+  box.scrollTop = top;
+  ((star && r.dataset.k === k && $('.star', r)) || r).focus({ preventScroll: true });
+}
+function drawList() {
   const box = $('#list'),
     l = filtered(),
     grid = S.mode !== 'live';
@@ -3832,8 +3863,19 @@ function renderList() {
   const m = $('#more', box);
   if (m)
     m.onclick = () => {
+      // add the next ones below instead of drawing the whole list again
+      const from = S.shown,
+        add = document.createElement('div');
       S.shown += 250;
-      renderList();
+      add.innerHTML = L2.slice(from, S.shown)
+        .map(grid ? posterHtml : rowHtml)
+        .join('');
+      wireItems(add);
+      const first = add.firstElementChild;
+      m.before(...add.childNodes);
+      if (l.length > S.shown) m.innerHTML = `${t('Show more')} (${fmtN(l.length - S.shown)})`;
+      else m.remove();
+      if (first && lastInput === 'key') goRow(first);
     };
   const fio = $('#favIo', box);
   if (fio) fio.onclick = favsDialog;
@@ -4834,7 +4876,87 @@ function settingsNav(k, cur) {
   if (foot.includes(cur) && k === 'ArrowUp') return go(items[items.length - 1] || tab);
   return false;
 }
+/* Long lists (channels, favourites, categories, the channel panel): ▲ ▼ go to the next row directly, without measuring
+   every button on the screen, and ▶ ◀ go in and out of the buttons of a row (the star). Holding ▲ ▼ places the list at
+   once; steps that arrive while the TV is still drawing are added to the next one, so the speed stays the same and the
+   chosen row never leaves the screen. */
+const ROWS = '#list .ch, #sres .ch, #cpList .cpi, #groups .cats button, .catlist button';
+let navHeld = false,
+  navT = 0,
+  navSkip = 0,
+  heldT = 0;
+document.addEventListener(
+  'keydown',
+  e => {
+    navHeld = e.repeat;
+    if (!navHeld) navSkip = 0;
+  },
+  true
+);
+// true while the last step of a held key is still being drawn: that repeat is counted instead of piling up
+function navBusy() {
+  const now = performance.now();
+  if (navT && now - navT < 250) {
+    navSkip++;
+    return true;
+  }
+  navT = now;
+  requestAnimationFrame(() => setTimeout(() => (navT = 0)));
+  return false;
+}
+function goRow(el) {
+  const box = el.parentElement;
+  if (navHeld) {
+    // no colour or position transitions while flying through the list
+    box.classList.add('held');
+    clearTimeout(heldT);
+    heldT = setTimeout(() => $$('.held').forEach(x => x.classList.remove('held')), 220);
+  }
+  el.focus({ preventScroll: true });
+  if (document.body.classList.contains('tv') && !el.closest('dialog')) tvGlide(el, navHeld);
+  else el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return true;
+}
+function listNav(k) {
+  const cur = document.activeElement,
+    row = cur && cur.closest && cur.closest(ROWS);
+  if (!row) return false;
+  if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const btns = row.matches('.ch') ? $$('button', row).filter(b => !b.disabled && b.getClientRects().length) : [],
+      i = btns.indexOf(cur),
+      to = k === 'ArrowRight' ? btns[i + 1] : i > 0 ? btns[i - 1] : i === 0 ? row : null;
+    if (to) {
+      to.focus({ preventScroll: true });
+      return true;
+    }
+    // ◀ from the channels lands on the category that is open
+    const on = k === 'ArrowLeft' && row.closest('#list') && $('#groups .cats button.on');
+    return !!on && on.getClientRects().length > 0 && goRow(on);
+  }
+  if (navHeld && navBusy()) return true;
+  const down = k === 'ArrowDown',
+    step = el => {
+      do el = down ? el.nextElementSibling : el.previousElementSibling;
+      while (el && (el.matches('.gsep') || el.style.display === 'none')); // headings and filtered-out rows
+      return el && el.matches(ROWS + ', .more') ? el : null;
+    };
+  let n = step(row);
+  for (let more = navHeld ? Math.min(navSkip, 5) : 0; more > 0 && n && !n.matches('.more'); more--) {
+    const x = step(n);
+    if (!x) break;
+    n = x;
+  }
+  navSkip = 0;
+  if (n && n.matches('.more')) {
+    n.click(); // the next rows load by themselves
+    return true;
+  }
+  if (n) return goRow(n);
+  // a held key stops at the ends of the list
+  return navHeld && !row.closest('#sres');
+}
 function spatial(k, scope) {
+  if (listNav(k)) return true;
   if (
     scope === dlg &&
     dlg.classList.contains('settings') &&
@@ -4847,7 +4969,7 @@ function spatial(k, scope) {
   // The buttons sit inside the card's box, so the search below (only things past the card's edge) could never reach them.
   if (cur0 && cur0 !== document.body && (k === 'ArrowDown' || k === 'ArrowUp')) {
     const usable = el => !el.disabled && el.getClientRects().length > 0;
-    if (k === 'ArrowDown' && cur0.matches('[tabindex="0"]')) {
+    if (k === 'ArrowDown' && cur0.matches('[tabindex="0"]:not(.ch)')) {
       const inner = $$('button', cur0).filter(usable)[0];
       if (inner) {
         inner.focus({ preventScroll: true });
@@ -4888,11 +5010,16 @@ function spatial(k, scope) {
     root !== document && !scope
       ? $$('#bnav button, #top button, #top [tabindex="0"]').filter(el => !root.contains(el))
       : [];
+  // from a list row, the other rows (and every star in them) are not candidates: measuring them is what was slow
+  const myRow = cur0 && cur0.closest && cur0.closest(ROWS),
+    myList = myRow && myRow.parentElement;
   const cur = cur0,
     els = $$('button, [tabindex="0"], input, select', root)
       .concat(extra)
       .filter(el => {
         if (el.disabled || el.closest('[hidden]')) return false;
+        if (myList && el !== cur0 && myList.contains(el) && el.closest(ROWS)) return false;
+        if (el.tagName === 'BUTTON' && el !== cur0 && el.parentElement.closest('.ch')) return false;
         if (!scope && dlg.contains(el)) return false;
         if (scope !== dlg && (fsOn ? !screenEl.contains(el) : screenEl.contains(el) && el.id !== 'pExpand'))
           return false;
@@ -4966,8 +5093,8 @@ function spatial(k, scope) {
 }
 // TV: glide like the big streaming apps — a row slides so the chosen item sits at its start,
 // and the page slides so the chosen row sits near the top (the hero stays whole while you are in it)
-function tvGlide(el) {
-  const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function tvGlide(el, now) {
+  const smooth = now || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   let row = null;
   for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
     const cs = getComputedStyle(sc),
@@ -10107,6 +10234,18 @@ function searchKey(c) {
     SKEY.set(c, k);
   }
   return k;
+}
+// Opening the search prepares the titles a few at a time, so the first letters answer at once even with a big playlist
+function searchWarm() {
+  const all = S.vis;
+  let i = 0;
+  const go = () => {
+    if (S.view !== 'search' || all !== S.vis) return;
+    const end = performance.now() + 8;
+    while (i < all.length && performance.now() < end) searchKey(all[i++]);
+    if (i < all.length) setTimeout(go, 4);
+  };
+  setTimeout(go, 120);
 }
 // true when a and b differ by at most `max` edits (insert, delete, change, or swap of two letters)
 function near(a, b, max) {

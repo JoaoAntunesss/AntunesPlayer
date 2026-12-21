@@ -47,6 +47,9 @@ function catItems(tab) {
   );
 }
 function renderBrowse() {
+  const ag = document.activeElement && document.activeElement.closest('#groups .cats button'),
+    agId = ag && ag.dataset.g,
+    agTop = $('#groups').scrollTop;
   const items = catItems(S.mode),
     cur = items.find(x => x.id === S.group) || items[0];
   const item = it =>
@@ -88,8 +91,17 @@ function renderBrowse() {
     S.shown = 250;
     renderBrowse();
     $('#list').scrollTop = 0;
+    // with the remote, choosing a category goes on to its channels
+    if (S.set.tv && lastInput === 'key') {
+      const f = $('#list .ch, #list .pc');
+      if (f) f.focus({ preventScroll: true });
+    }
   };
-  $$('#groups .cats button').forEach(b => (b.onclick = () => pickG(b.dataset.g)));
+  $$('#groups .cats button').forEach(b => {
+    b.onclick = () => pickG(b.dataset.g);
+    if (b.dataset.g === agId) b.focus({ preventScroll: true });
+  });
+  $('#groups').scrollTop = agTop;
   const gq = $('#gq');
   if (gq)
     gq.oninput = () => {
@@ -128,7 +140,24 @@ function renderBrowse() {
   }
 }
 const sideEmpty = () => `<div class="sempty">${ic('tv')}<p>${t('Pick a channel')}</p></div>`;
+// Drawing the list again (a star, the guide arriving, a quiet refresh) keeps the remote where it was
 function renderList() {
+  const box = $('#list'),
+    ae = document.activeElement,
+    row = ae && ae.closest('#list .ch, #list .pc');
+  if (!row) return drawList();
+  const at = $$('.ch, .pc', box).indexOf(row),
+    k = row.dataset.k,
+    star = ae.matches('.star'),
+    top = box.scrollTop;
+  drawList();
+  const rows = $$('.ch, .pc', box),
+    r = rows.find(x => x.dataset.k === k) || rows[Math.min(at, rows.length - 1)];
+  if (!r) return;
+  box.scrollTop = top;
+  ((star && r.dataset.k === k && $('.star', r)) || r).focus({ preventScroll: true });
+}
+function drawList() {
   const box = $('#list'),
     l = filtered(),
     grid = S.mode !== 'live';
@@ -196,8 +225,19 @@ function renderList() {
   const m = $('#more', box);
   if (m)
     m.onclick = () => {
+      // add the next ones below instead of drawing the whole list again
+      const from = S.shown,
+        add = document.createElement('div');
       S.shown += 250;
-      renderList();
+      add.innerHTML = L2.slice(from, S.shown)
+        .map(grid ? posterHtml : rowHtml)
+        .join('');
+      wireItems(add);
+      const first = add.firstElementChild;
+      m.before(...add.childNodes);
+      if (l.length > S.shown) m.innerHTML = `${t('Show more')} (${fmtN(l.length - S.shown)})`;
+      else m.remove();
+      if (first && lastInput === 'key') goRow(first);
     };
   const fio = $('#favIo', box);
   if (fio) fio.onclick = favsDialog;
