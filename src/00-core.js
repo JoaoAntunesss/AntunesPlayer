@@ -119,6 +119,7 @@ Object.assign(PT, {
   Audio: 'Áudio',
   Subtitles: 'Legendas',
   Off: 'Desligadas',
+  'Turned off': 'Desligado',
   'No extra audio or subtitles': 'Sem áudio ou legendas extra',
   Fit: 'Ajustar',
   Fill: 'Preencher',

@@ -1064,3 +1064,32 @@ html.fx2 .nfd .nfth{border-radius:14px}
 #groups .cats button span{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2;text-overflow:clip}
 #msg .tech{display:none}
 .cpi .nx,.csc .nx{display:block;opacity:.6;font-size:.86em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- alignment (Dec 2026) ---------- */
+.search .si{display:grid;place-items:center;flex:none}
+.ihead em:empty{display:none}
+body:not([data-view=home]) .clock+.acts{margin-left:auto}
+@media (max-width:720px){.clock+.acts{margin-left:auto}}
+/* favourites tools: one line; the import button is just its icon */
+.ftools{flex-wrap:nowrap}.ftools b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.ftools .btn{flex:none}
+.ftools:has(.fhint),.ftools:has(#ulRen){flex-wrap:wrap}
+.ftools #favIo{width:40px;height:40px;min-height:0;padding:0;justify-content:center;font-size:0;gap:0}.ftools .gap{display:block!important;min-width:0}.ftools #favEd{height:40px;padding-block:0}
+body.tv .ftools{gap:7px}body.tv .ftools b{font-size:18px}
+/* settings */
+.stabs{scroll-padding:0 24px}
+body.tv .stabs{gap:6px}body.tv .stabs button{padding:9px 11px;gap:6px;font-size:15.5px}
+.sbody .btn[style*="width:100%"]{margin-bottom:8px!important}
+.spane>#sUpd{width:100%;justify-content:flex-start;margin-bottom:8px}
+.spane>:first-child{margin-top:6px}
+dialog select{appearance:none;-webkit-appearance:none;padding-right:40px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa0aa' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 14px center!important;background-size:16px!important}
+dialog select option{background:#1a1c21;color:#fff}
+.keys{align-items:center}
+/* phone menu: one-line label, icons on the same height */
+@media (max-width:720px){#bnav button{justify-content:center;min-width:0}#bnav button.on{flex:1.35}#bnav button.on span{white-space:nowrap;font-size:11px}}
+/* home shortcuts on a computer: names in full */
+@media (min-width:721px){body:not(.tv) .mini{padding-inline:12px;gap:9px}body:not(.tv) .mini span{font-size:14.5px;line-height:1.2;white-space:normal;overflow-wrap:normal}body:not(.tv) .mini small{display:none}}
+/* Live TV on the TV: search as wide as the page, wider categories, rows that stay in their column */
+body.tv:is([data-view=browse],[data-view=search]) .search{max-width:none}
+body.tv .ch:focus-visible{transform:none}
+body.tv .cats button{font-size:15px;gap:8px}body.tv .gq input{font-size:15px}
+@media (min-width:721px){body.tv[data-mode=live] #vBrowse{grid-template-columns:204px minmax(0,1fr) minmax(0,1.05fr)}}

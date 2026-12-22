@@ -367,7 +367,11 @@ function tvGlide(el, now) {
         y = box.top - r.top + sc.scrollTop,
         h = sc.clientHeight;
       let to;
-      if (y + Math.min(box.height, h * 0.5) < h * 0.62) to = 0;
+      if (el.matches('.ch, .cpi')) {
+        // channel lists stop on whole rows: two rows above the chosen one, never half a row at the top
+        const step = el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0);
+        to = y + box.height < h * 0.62 ? 0 : y - step * 2;
+      } else if (y + Math.min(box.height, h * 0.5) < h * 0.62) to = 0;
       else if (box.height > h * 0.7) to = el.getBoundingClientRect().top - r.top + sc.scrollTop - h * 0.3;
       else to = y - h * 0.22;
       sc.scrollTo({ top: Math.max(0, Math.min(to, sc.scrollHeight - h)), behavior: smooth });
