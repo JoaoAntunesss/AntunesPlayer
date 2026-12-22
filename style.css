@@ -575,6 +575,23 @@ body[data-view=flix] #vFlix{padding:0 0 30px}
 .fxtabs button{padding:7px 16px;border-radius:99px!important;font-weight:700;font-size:15px;color:#fff;white-space:nowrap;background:transparent!important;border:1px solid rgba(255,255,255,.55)!important;clip-path:none!important;box-shadow:none!important}
 .fxtabs button.on{background:rgba(255,255,255,.18)!important;border-color:#fff!important}.fxtabs .fxx{padding:7px 12px}
 .fxtabs button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* AWFLIX top bar: logo, sections as plain text and the round buttons, on one line; on phones the sections go below.
+   The open section is white with a short red line; with the remote, the chosen one is a white pill like in the side menu. */
+.fxbar{flex-wrap:nowrap;gap:14px}
+.fxacts{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.fxnav{flex:1;min-width:0;gap:2px;padding:4px 0;align-items:center}
+.fxnav button{position:relative;padding:8px 11px;border:0!important;font-weight:500;font-size:15px;color:rgba(255,255,255,.72);transition:color .16s ease}
+.fxnav button:hover{color:#fff}
+.fxnav button.on{color:#fff;font-weight:800;background:none!important}
+.fxnav button.on::after{content:"";position:absolute;left:11px;right:11px;bottom:1px;height:3px;border-radius:3px;background:var(--fx)}
+body.tv .fxnav button{font-size:14px;padding:7px 8px}body.tv .fxnav button.on::after{left:8px;right:8px}body.tv .fxnav{gap:1px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
+body.tv .fxnav button:focus-visible{outline:0;background:#f3f4f6!important;color:#0b0c0f}
+body.tv .fxnav button:focus-visible::after{display:none}
+.fxbar .fxsurp{margin:0;border-color:transparent}
+body.tv .fxbar .fxsurp{width:40px;height:40px;padding:0;justify-content:center}body.tv .fxbar .fxsurp span{display:none}
+body.tv .fxbar .fxsurp:focus-visible,body.tv .fxbar .fxic:focus-visible{outline:0;background:#f3f4f6;color:#0b0c0f}
+body.fx:not(.tv) #vFlix .fxbar{position:sticky;top:0;z-index:6;background:linear-gradient(rgba(20,20,20,.97) 82%,rgba(20,20,20,0))}
+@media (max-width:900px){body:not(.tv) .fxbar{flex-wrap:wrap;gap:4px 10px}body:not(.tv) .fxnav{order:3;flex:1 0 100%;margin:0 -6px;padding:0 0 8px}}
 /* billboard */
 body.fx .fxhero{margin:0 20px 8px;border-radius:10px!important;box-shadow:0 20px 50px -20px #000!important;background:#000}
 body.fx .fxhero .hs{grid-template-columns:auto minmax(0,1fr)}

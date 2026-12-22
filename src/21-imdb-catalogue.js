@@ -382,12 +382,14 @@ function renderFlix() {
       lazyRest.splice(0, 8).map(rowHtmlF).join('') + (lazyRest.length ? '<div class="fxmore" id="fxMore"></div>' : '');
   }
   box.innerHTML =
-    `<div class="fxbar"><button class="fxlogo" data-ft="all">AW<span>FLIX</span></button><span class="gap"></span>${tab !== 'mylist' && withArt.length ? `<button class="btn fxsurp" id="fxR" aria-label="${t('Surprise me')}">${ic('shuffle')} <span>${t('Surprise me')}</span></button>` : ''}<button class="ib fxic" id="fxS" aria-label="${t('Search')}">${ic('search')}</button><button class="ib fxic" id="fxP" aria-label="${t('Who is watching?')}"><span class="pfav sm" style="background:${profCur().color}">${esc(profCur().name.charAt(0).toUpperCase())}</span></button><button class="ib fxic" id="fxH" aria-label="${t('Home')}">${ic('home')}</button></div><nav class="fxtabs">${tabs
-      .filter(x => x[0] !== 'all')
-      .map(x => `<button data-ft="${x[0]}" class="${tab === x[0] ? 'on' : ''}">${t(x[1])}</button>`)
+    `<div class="fxbar"><button class="fxlogo" data-ft="all">AW<span>FLIX</span></button><nav class="fxtabs fxnav" aria-label="AWFLIX">${tabs
+      .map(x => {
+        const on = tab === x[0] && !S.flixCat && !S.flixGenre;
+        return `<button data-ft="${x[0]}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${t(x[1])}</button>`;
+      })
       .join(
         ''
-      )}${tab !== 'all' || S.flixCat || S.flixGenre ? `<button data-ft="all" class="fxx" aria-label="${t('Close')}">✕</button>` : ''}</nav>${!/^(mylist|catalog|imdb|dl)/.test(tab) ? genreChips(all) : ''}` +
+      )}</nav><span class="fxacts">${tab !== 'mylist' && withArt.length ? `<button class="btn fxsurp" id="fxR" aria-label="${t('Surprise me')}">${ic('shuffle')} <span>${t('Surprise me')}</span></button>` : ''}<button class="ib fxic" id="fxS" aria-label="${t('Search')}">${ic('search')}</button><button class="ib fxic" id="fxP" aria-label="${t('Who is watching?')}"><span class="pfav sm" style="background:${profCur().color}">${esc(profCur().name.charAt(0).toUpperCase())}</span></button><button class="ib fxic" id="fxH" aria-label="${t('Home')}">${ic('home')}</button></span></div>${!/^(mylist|catalog|imdb|dl)/.test(tab) ? genreChips(all) : ''}` +
     (!/^(mylist|catalog|imdb|dl)/.test(tab) && !S.flixGenre && !S.flixCat && top.length
       ? `<div class="hero fxhero" id="fxhero">${top.map((c, i) => `<div class="hs ${i ? '' : 'on'}" data-k="${c.key}"><div class="hbg" style="background-image:url('${esc(c.logo).replace(/'/g, '%27')}')"></div><div class="hpo"><img src="${esc(c.logo)}" alt="" onerror="this.remove()"></div><div class="hi"><small class="fxkind">${c.kind === 'series' ? t('Series') : t('Movies').replace(/s$/, '')}</small><h3>${esc(c.name)}</h3><div class="chips">${c.rating ? `<span>★ ${c.rating.toFixed(1)}</span>` : ''}<span>${esc(c.group || '')}</span></div><div class="hacts"><button class="btn p" data-hp="${c.key}">${ic('play')} ${c.kind === 'series' ? t('Watch series') : t('Play')}</button><button class="btn" data-hl="${c.key}">${ic(S.favs.includes(c.key) ? 'check' : 'plus')} ${t('My list')}</button></div></div></div>`).join('')}<div class="hdots">${top.map((c, i) => `<button data-hi="${i}" class="${i ? '' : 'on'}" aria-label="${i + 1}"></button>`).join('')}</div></div>`
       : '') +
@@ -438,7 +440,7 @@ function renderFlix() {
         box.scrollTop = 0;
         if (S.set.tv)
           setTimeout(() => {
-            const f = $(`[data-ft="${S.flixTab}"]`, box);
+            const f = $(`.fxnav [data-ft="${S.flixTab}"]`, box);
             if (f) f.focus();
           }, 20);
       })
