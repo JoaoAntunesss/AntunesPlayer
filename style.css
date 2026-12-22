@@ -541,8 +541,12 @@ body[data-view=flix] #vFlix{display:block;overflow:auto;padding:0 0 30px 22px}
 .fxtabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.fxtabs button{padding:8px 14px;border-radius:99px;font-weight:700;color:var(--mut);white-space:nowrap;background:transparent!important;border:1px solid transparent!important;clip-path:none!important;box-shadow:none!important}.fxtabs button.on{background:rgba(255,255,255,.12)!important}.fxtabs button.on{color:#fff;background:rgba(255,255,255,.12)}.fxtabs button:focus-visible{outline:3px solid var(--acc)}
 .fxhero{margin-top:0}.fxkind{display:inline-block;font-weight:800;letter-spacing:.18em;text-transform:uppercase;font-size:11.5px;color:var(--fx);margin-bottom:6px}
 .fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px;padding:10px 22px 0 0}
-.top10 .rail{gap:0}.t10{display:flex;align-items:flex-end;flex:none;margin-right:12px}.t10 .pc{width:130px!important}
-.t10n{font:900 150px/.78 var(--fd);color:var(--bg);-webkit-text-stroke:3px rgba(255,255,255,.55);margin-right:-18px;letter-spacing:-.06em;user-select:none}
+/* Top 10: the number stands on the same line as the poster's foot, tucked a little behind it; the title sits under the poster only */
+.top10{--pw:clamp(120px,13vw,150px)}
+.top10 .rail{gap:18px}body.tv .top10 .rail{padding-top:16px}.t10{display:flex;align-items:flex-start;flex:none}
+.top10 .t10 .pc{position:relative;z-index:1;flex:none;width:var(--pw)!important}
+.top10 .t10 .pc>b{white-space:nowrap;text-overflow:ellipsis}
+.t10n{flex:none;display:flex;align-items:flex-end;justify-content:flex-end;height:calc(var(--pw)*1.5);padding-right:.09em;margin-right:calc(var(--pw)*-.07);font:900 calc(var(--pw)*1.22)/.73 var(--fd);letter-spacing:-.07em;color:#8a8d94;background:linear-gradient(#fff 15%,#7c7f86);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;user-select:none}
 .t-flix{grid-column:span 2;background:linear-gradient(140deg,color-mix(in srgb,var(--fx) 18%,#000) 0%,color-mix(in srgb,var(--fx) 50%,#000) 45%,var(--fx) 100%)}.t-flix b{font-size:38px}.t-flix .fxr{color:#fff;opacity:.9}
 .fxchips{position:absolute;right:20px;top:20px;display:flex;gap:8px;z-index:3}.fxchips span{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;background:rgba(0,0,0,.35);font-weight:700;font-size:13px;color:#fff}.fxchips .i{width:16px;height:16px;position:static}
 html[data-style=circuit] .t-flix{--c:var(--fx)}
@@ -553,7 +557,7 @@ html[data-style=circuit] .t-flix{--c:var(--fx)}
 #noAud{position:absolute;left:34px;top:84px;z-index:9;max-width:min(440px,80%);padding:14px 16px;border-radius:16px;background:rgba(8,12,20,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#fff;animation:dlgIn .3s cubic-bezier(.22,1,.36,1)}#noAud[hidden]{display:none}#noAud small{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px}#noAud small svg{width:18px;height:18px}#noAud p{margin:6px 0 12px;color:#c4cbe0;font-size:13px}#noAud .row{justify-content:flex-start;flex-wrap:wrap;gap:8px}
 @media (max-width:720px){#noAud{left:12px;right:12px;top:70px;max-width:none}}
 .nuacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.nub{position:relative;overflow:hidden}.nub em{font-style:normal;font-variant-numeric:tabular-nums}.nubar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:currentColor;opacity:.5;transform-origin:left;transform:scaleX(0);transition:transform .3s linear}
-@media (max-width:720px){body[data-view=flix] #vFlix{padding:0 0 110px 12px}.t-flix{grid-column:1/-1}.t-flix b{font-size:28px}.fxchips{right:14px;top:14px}.fxchips span{padding:6px 10px;font-size:12px}.t10n{font-size:110px}.t10 .pc{width:110px!important}#nextUp{right:12px;left:12px;bottom:90px;max-width:none}}
+@media (max-width:720px){body[data-view=flix] #vFlix{padding:0 0 110px 12px}.t-flix{grid-column:1/-1}.t-flix b{font-size:28px}.fxchips{right:14px;top:14px}.fxchips span{padding:6px 10px;font-size:12px}.top10{--pw:118px}.top10 .rail{gap:12px}#nextUp{right:12px;left:12px;bottom:90px;max-width:none}}
 
 /* ---------- Netflix look inside AWflix (red, black, white buttons) ---------- */
 body.fx{--acc:var(--fx);--ar:var(--fxr);--onacc:var(--fxon);--vfd:var(--fx);--bg:#141414;--surf:rgba(255,255,255,.06);--surf2:rgba(255,255,255,.12);--line:rgba(255,255,255,.1);--mut:#b3b3b3;--text:#fff}
@@ -561,7 +565,7 @@ html[data-style] body.fx{background:#141414}
 body.fx .trace,body.fx .bgfx{display:none}
 body[data-view=flix] #top{display:none}
 body[data-view=flix] #vFlix{padding:0 0 30px}
-.fxbar{display:flex;align-items:center;gap:6px;padding:14px 16px 6px 20px}
+.fxbar{display:flex;align-items:center;gap:6px;padding:14px 16px 6px 20px}.fxbar .gap{display:block!important}
 .fxlogo{font:900 30px/1 var(--fd);letter-spacing:.01em;text-transform:uppercase;color:var(--fx);background:none;border:0;padding:0}.fxlogo span{color:var(--fx)}
 .fxbar .fxic{background:none;border:0;color:#fff;width:44px;height:44px}.fxbar .fxic .i{width:26px;height:26px}
 .fxbar .fxsurp{height:38px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font-weight:700;gap:6px;margin-right:4px}.fxbar .fxsurp .i{width:18px;height:18px}.fxbar .fxsurp:hover,.fxbar .fxsurp:focus-visible{background:rgba(255,255,255,.18)}
@@ -590,7 +594,6 @@ body.fx .po{border-radius:6px!important;clip-path:none!important;border:0!import
 body.fx .po .rt{display:none}
 body.fx .pp i{background:var(--fx)!important;filter:none!important}
 body.fx .pc:focus-visible .po,body.fx .pc:hover .po{outline:3px solid #fff;outline-offset:2px}
-body.fx .t10n{color:#141414;-webkit-text-stroke:3px #595959}
 body.fx .po .nxt{background:rgba(0,0,0,.78)}
 body.fx .fxgrid{padding:6px 20px 0}
 .vrow{content-visibility:auto;contain-intrinsic-size:auto 280px}
@@ -883,6 +886,7 @@ body.tv .chc{width:clamp(130px,14vw,160px)}
 body.tv .tile,body.tv .mini,body.tv .chc,body.tv .po{transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
 body.tv .tile:focus-visible,body.tv .mini:focus-visible,body.tv .chc:focus-visible{transform:scale(1.05);outline:0;box-shadow:0 0 0 3px #fff,0 18px 36px -12px rgba(0,0,0,.85);z-index:2}
 body.tv .pc:focus-visible{outline:0;transform:none}
+body.tv .pc>b{transition:transform .16s ease}body.tv .pc:focus-visible>b{transform:translateY(7px)}
 body.tv .pc:focus-visible .po{transform:scale(1.07);box-shadow:0 0 0 3px #fff,0 18px 36px -12px rgba(0,0,0,.85)}
 body.tv #bnav button{border:0;background:none;box-shadow:none;width:56px;-webkit-backdrop-filter:none;backdrop-filter:none}
 body.tv #bnav:focus-within button{width:100%}
@@ -1002,7 +1006,7 @@ html.fx2 body.fx .hdots button{transition:width .5s var(--fxs),background .3s}
   html.fx2 body.fx .fxhero .hdots{left:auto;right:14px;bottom:auto;top:40%;flex-direction:column;width:auto}
   html.fx2 body.fx .fxhero .hdots button{width:5px!important;height:5px}html.fx2 body.fx .fxhero .hdots button.on{height:18px}
   html.fx2 body.fx .vrow .rail .pc{width:38vw;max-width:170px}
-  html.fx2 body.fx .t10 .pc{width:34vw!important;max-width:150px}
+  html.fx2 body.fx .top10{--pw:min(34vw,150px)}
   html.fx2 body.fx .vrow .rh h3{font-size:20px}
 }
 /* "By service" row */

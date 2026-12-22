@@ -6274,7 +6274,7 @@ function wireOnlineSubs(c, reopen) {
 /* ---------- AWFLIX: films and series together, organised like Netflix ---------- */
 Object.assign(PT, {
   'My list': 'A minha lista',
-  'Top 10 today': 'Top 10 de hoje',
+  'Top 10 best rated': 'Top 10 com melhor nota',
   'New on AWFLIX': 'Novidades no AWFLIX',
   'Top rated films': 'Filmes mais bem avaliados',
   'Top rated series': 'Séries mais bem avaliadas',
@@ -6293,7 +6293,7 @@ function contFor(kinds) {
   return contList().filter(c => kinds.includes(c.kind) || (kinds.includes('series') && (c.ser || c.cont)));
 }
 function top10Html(list) {
-  return `<section class="hrow vrow top10"><div class="rh"><h3>${t('Top 10 today')}</h3></div><div class="rail">${list.map((c, i) => `<div class="t10" ><span class="t10n">${i + 1}</span>${posterHtml(c)}</div>`).join('')}</div></section>`;
+  return `<section class="hrow vrow top10"><div class="rh"><h3>${t('Top 10 best rated')}</h3></div><div class="rail">${list.map((c, i) => `<div class="t10" ><span class="t10n">${i + 1}</span>${posterHtml(c)}</div>`).join('')}</div></section>`;
 }
 const groupBy = (arr, f) => {
   const m = new Map();
