@@ -220,9 +220,77 @@ function setSleep(min) {
 }
 const sleepLeft = () => (sleepAt ? Math.max(1, Math.round((sleepAt - Date.now()) / 60000)) : 0);
 
-/* programme reminders (while the app is open) */
+/* programme reminders: a window while the app is open, and on Android also a notification with the app closed */
 const REM = LS.get('ap.rem', []).filter(r => r.s > Date.now() - 600e3);
-const saveRem = () => LS.set('ap.rem', REM);
+const saveRem = () => {
+  LS.set('ap.rem', REM);
+  remNotify();
+};
+const remPlugin = () =>
+  (NATIVE && window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.LocalNotifications) || null;
+const REM_EARLY = 5 * 60000; // Android may deliver a few minutes late to save battery
+let remBusy = null,
+  remAgain = false;
+const remId = r => {
+  let h = 7;
+  for (const x of r.k + '|' + r.s) h = (Math.imul(h, 31) + x.charCodeAt(0)) | 0;
+  return Math.abs(h % 2000000000) + 1;
+};
+/* puts the notifications waiting in Android in line with the reminders. ask: the user has just set one, so the permission may be asked */
+function remNotify(ask) {
+  const L = remPlugin();
+  if (!L) return;
+  if (remBusy) {
+    remAgain = remAgain || !!ask || 1;
+    return;
+  }
+  remBusy = (async () => {
+    let p = await L.checkPermissions();
+    if (p.display !== 'granted' && ask) p = await L.requestPermissions();
+    if (p.display !== 'granted') return;
+    const old = await L.getPending(),
+      want = REM.filter(r => !r.done && r.s - REM_EARLY > Date.now() + 30e3).slice(0, 60),
+      ids = new Set(want.map(remId)),
+      had = new Set(old.notifications.map(n => n.id)),
+      gone = old.notifications.filter(n => !ids.has(n.id)).map(n => ({ id: n.id })),
+      add = want.filter(r => !had.has(remId(r)));
+    if (gone.length) await L.cancel({ notifications: gone });
+    if (add.length)
+      await L.schedule({
+        notifications: add.map(r => ({
+          id: remId(r),
+          title: r.t,
+          body: hm(r.s) + ' · ' + r.n,
+          extra: { k: r.k, s: r.s },
+          schedule: { at: new Date(r.s - REM_EARLY), allowWhileIdle: true }
+        }))
+      });
+  })()
+    .catch(e => console.warn('reminders', e))
+    .finally(() => {
+      remBusy = null;
+      if (remAgain) {
+        const a = remAgain === true;
+        remAgain = false;
+        remNotify(a);
+      }
+    });
+}
+/* tapping the notification opens the channel, as soon as the playlist is loaded */
+if (remPlugin())
+  remPlugin().addListener('localNotificationActionPerformed', a => {
+    const k = a && a.notification && a.notification.extra && a.notification.extra.k;
+    let n = 0;
+    const open = () => {
+      const c = k && S.byKey && S.byKey[k];
+      if (c) {
+        if (dlg.open) dlg.close();
+        go('live');
+        setTimeout(() => enterFsFor(c), 30);
+      } else if (k && ++n < 60) setTimeout(open, 500);
+    };
+    open();
+  });
 const remIdx = (c, p) => REM.findIndex(r => r.k === c.key && r.s === p.s);
 function progDialog(c, p) {
   const has = remIdx(c, p) > -1,
@@ -254,6 +322,7 @@ function progDialog(c, p) {
       toast(t('Reminder set') + ' · ' + hm(p.s));
     }
     saveRem();
+    if (i < 0) remNotify(true);
     dlg.close();
   };
 }

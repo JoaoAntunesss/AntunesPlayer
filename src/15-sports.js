@@ -275,7 +275,7 @@ function followDialog(focusInput) {
         ? t('Today')
         : new Date(ms).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric' });
   openDlg(
-    `<div class="gh"><h2>${ic('bell')} ${t('My teams and shows')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div><p class="mut">${t('Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you at the start, with the app open.')}</p><div class="fwadd"><input id="fwI" maxlength="40" autocomplete="off" aria-label="${t('Team or show')}" placeholder="${t('e.g. Benfica, MotoGP, MasterChef')}"><button class="btn p" id="fwA">${ic('plus')} ${t('Follow')}</button></div>${FOLLOW.length ? `<div class="fwl">${FOLLOW.map((f, i) => `<button class="btn" data-fx="${i}" aria-label="${t('Stop following')} ${esc(f)}">${esc(f)} ${ic('close')}</button>`).join('')}</div>` : ''}` +
+    `<div class="gh"><h2>${ic('bell')} ${t('My teams and shows')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div><p class="mut">${remPlugin() ? t('Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you, even when it is closed.') : t('Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you at the start, with the app open.')}</p><div class="fwadd"><input id="fwI" maxlength="40" autocomplete="off" aria-label="${t('Team or show')}" placeholder="${t('e.g. Benfica, MotoGP, MasterChef')}"><button class="btn p" id="fwA">${ic('plus')} ${t('Follow')}</button></div>${FOLLOW.length ? `<div class="fwl">${FOLLOW.map((f, i) => `<button class="btn" data-fx="${i}" aria-label="${t('Stop following')} ${esc(f)}">${esc(f)} ${ic('close')}</button>`).join('')}</div>` : ''}` +
       (list.length
         ? `<div class="catlist sports">${list
             .map(
@@ -299,6 +299,7 @@ function followDialog(focusInput) {
     if (followFold(x).length < 2) return $('#fwI').focus();
     if (!FOLLOW.some(f => followFold(f) === followFold(x)) && FOLLOW.length < 30) FOLLOW.push(x);
     save();
+    remNotify(true);
   };
   $('#fwA').onclick = add;
   $('#fwI').onkeydown = e => {
@@ -335,6 +336,8 @@ Object.assign(PT, {
   'My teams and shows': 'As minhas equipas e programas',
   'Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you at the start, with the app open.':
     'Escreve uma equipa, um desporto ou um programa. Quando estiver no guia de TV, o AWplayer avisa-te na hora, com a app aberta.',
+  'Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you, even when it is closed.':
+    'Escreve uma equipa, um desporto ou um programa. Quando estiver no guia de TV, o AWplayer avisa-te, mesmo com a app fechada.',
   'Team or show': 'Equipa ou programa',
   'e.g. Benfica, MotoGP, MasterChef': 'por exemplo, Benfica, MotoGP, MasterChef',
   Follow: 'Seguir',
