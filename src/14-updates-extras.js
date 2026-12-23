@@ -246,8 +246,10 @@ function progDialog(c, p) {
     };
   $('#pgR').onclick = () => {
     const i = remIdx(c, p);
-    if (i > -1) REM.splice(i, 1);
-    else {
+    if (i > -1) {
+      REM.splice(i, 1);
+      followSkip(p);
+    } else {
       REM.push({ k: c.key, s: p.s, t: p.t, n: c.name });
       toast(t('Reminder set') + ' · ' + hm(p.s));
     }

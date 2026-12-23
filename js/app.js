@@ -581,6 +581,7 @@ async function loadEpg(id, url) {
   const cache = await idbGet('epg:' + id);
   if (cache && Date.now() - cache.at < 6 * 3600e3) {
     S.epg = shiftEpg(cache.data);
+    followCheck();
     render();
     return;
   }
@@ -595,6 +596,7 @@ async function loadEpg(id, url) {
     const data = await parseXMLTVAsync(buf);
     S.epg = shiftEpg(data);
     idbSet('epg:' + id, { at: Date.now(), data });
+    followCheck();
     render();
     if (S.cur) showInfo(S.cur);
   } catch (e) {
@@ -5577,8 +5579,10 @@ function progDialog(c, p) {
     };
   $('#pgR').onclick = () => {
     const i = remIdx(c, p);
-    if (i > -1) REM.splice(i, 1);
-    else {
+    if (i > -1) {
+      REM.splice(i, 1);
+      followSkip(p);
+    } else {
       REM.push({ k: c.key, s: p.s, t: p.t, n: c.name });
       toast(t('Reminder set') + ' · ' + hm(p.s));
     }
@@ -5663,7 +5667,7 @@ function sportsDialog() {
     (new Date(e.s).toDateString() === today ? '' : t('tomorrow') + ' ') +
     hm(e.s);
   openDlg(
-    `<div class="gh"><h2>${ic('ball')} ${t('Games')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div>` +
+    `<div class="gh"><h2>${ic('ball')} ${t('Games')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div><button class="btn" id="spFw">${ic('bell')} ${t('My teams and shows')}${FOLLOW.length ? ' · ' + FOLLOW.length : ''}</button>` +
       (list.length
         ? `<p class="mut">${t('Next 24 hours, from the TV guide. Choose a game to watch it or to be reminded.')}</p>${list.some(e => e.s <= now) ? `<button class="btn" id="spMv">${ic('stack')} ${t('Watch several games at once')}</button>` : ''}<div class="catlist sports">${list
             .map(
@@ -5680,6 +5684,7 @@ function sportsDialog() {
     'sportsdlg'
   );
   $('#dx').onclick = () => dlg.close();
+  $('#spFw').onclick = () => followDialog();
   $$('[data-sp]', dlg).forEach(
     b =>
       (b.onclick = () => {
@@ -5827,6 +5832,139 @@ function editSourceDialog(id) {
     if (s.id === S.srcId) selectSource(s.id, true);
   };
 }
+
+/* ---------- follow a team or a show: every time it is in the guide, the reminder is set by itself ---------- */
+const FOLLOW = LS.get('ap.follow', []);
+const FOLLOW_NO = LS.get('ap.followNo', []).filter(x => +x.split('|').pop() > Date.now() - 600e3); // reminders the user took off
+const followFold = x =>
+  String(x || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+// whole words, so that "Porto" does not bring "Portugal"
+const followHit = title => {
+  const h = ' ' + followFold(title) + ' ';
+  return FOLLOW.find(f => followFold(f) && h.includes(' ' + followFold(f) + ' '));
+};
+function followEvents(hours) {
+  if (!FOLLOW.length) return [];
+  const now = Date.now(),
+    until = now + hours * 3600e3,
+    ev = new Map();
+  for (const c of S.vis) {
+    if (c.kind !== 'live') continue;
+    for (const p of epgFor(c) || []) {
+      if (p.e < now || p.s > until || !followHit(p.t)) continue;
+      const k = followFold(p.t) + '|' + Math.round(p.s / 900e3);
+      const e = ev.get(k);
+      if (!e) ev.set(k, { t: p.t, s: p.s, e: p.e, d: p.d, ch: [c] });
+      else if (!e.ch.includes(c)) e.ch.push(c);
+    }
+  }
+  const score = c => (S.favs.includes(c.key) ? 0 : 10) + (/\b(fhd|hd)\b/i.test(c.name || '') ? 0 : 1);
+  return [...ev.values()]
+    .map(e => {
+      e.ch.sort((a, b) => score(a) - score(b));
+      return e;
+    })
+    .sort((a, b) => a.s - b.s);
+}
+function followCheck() {
+  let n = 0;
+  for (const e of followEvents(24)) {
+    if (e.s < Date.now()) continue;
+    const near = r => Math.abs(r.s - e.s) < 900e3 && followFold(r.t) === followFold(e.t);
+    if (REM.some(near) || FOLLOW_NO.includes(followFold(e.t) + '|' + e.s)) continue;
+    REM.push({ k: e.ch[0].key, s: e.s, t: e.t, n: e.ch[0].name, f: 1 });
+    n++;
+  }
+  if (n) saveRem();
+}
+setInterval(followCheck, 5 * 60000);
+/* called when a reminder is taken off by hand: do not put it back */
+function followSkip(p) {
+  if (!followHit(p.t)) return;
+  FOLLOW_NO.push(followFold(p.t) + '|' + p.s);
+  LS.set('ap.followNo', FOLLOW_NO);
+}
+function followDialog(focusInput) {
+  const list = followEvents(7 * 24).slice(0, 40),
+    now = Date.now(),
+    day = ms =>
+      new Date(ms).toDateString() === new Date().toDateString()
+        ? t('Today')
+        : new Date(ms).toLocaleDateString(LOC, { weekday: 'short', day: 'numeric' });
+  openDlg(
+    `<div class="gh"><h2>${ic('bell')} ${t('My teams and shows')}</h2><button class="ib" id="dx" aria-label="${t('Close')}">${ic('back')}</button></div><p class="mut">${t('Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you at the start, with the app open.')}</p><div class="fwadd"><input id="fwI" maxlength="40" autocomplete="off" aria-label="${t('Team or show')}" placeholder="${t('e.g. Benfica, MotoGP, MasterChef')}"><button class="btn p" id="fwA">${ic('plus')} ${t('Follow')}</button></div>${FOLLOW.length ? `<div class="fwl">${FOLLOW.map((f, i) => `<button class="btn" data-fx="${i}" aria-label="${t('Stop following')} ${esc(f)}">${esc(f)} ${ic('close')}</button>`).join('')}</div>` : ''}` +
+      (list.length
+        ? `<div class="catlist sports">${list
+            .map(
+              (e, i) =>
+                `<button data-fe="${i}"><span><b>${e.s <= now ? `<i class="splive">${t('Live')}</i>` : day(e.s) + ' ' + hm(e.s)}</b> ${esc(e.t)}<small class="mut"> · ${esc(e.ch[0].name)}${e.ch.length > 1 ? ' +' + (e.ch.length - 1) : ''}</small></span></button>`
+            )
+            .join('')}</div>`
+        : FOLLOW.length
+          ? `<p class="mut">${Object.keys(S.epg || {}).length ? t('Nothing in the TV guide for now. It appears here as soon as there is.') : t('The TV guide has not loaded yet. Try again in a moment.')}</p>`
+          : ''),
+    'sportsdlg'
+  );
+  $('#dx').onclick = () => dlg.close();
+  const save = () => {
+    LS.set('ap.follow', FOLLOW);
+    followCheck();
+    followDialog(true);
+  };
+  const add = () => {
+    const x = $('#fwI').value.trim();
+    if (followFold(x).length < 2) return $('#fwI').focus();
+    if (!FOLLOW.some(f => followFold(f) === followFold(x)) && FOLLOW.length < 30) FOLLOW.push(x);
+    save();
+  };
+  $('#fwA').onclick = add;
+  $('#fwI').onkeydown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      add();
+    }
+  };
+  $$('[data-fx]', dlg).forEach(
+    b =>
+      (b.onclick = () => {
+        FOLLOW.splice(+b.dataset.fx, 1);
+        // the reminders it had set go with it
+        for (let i = REM.length - 1; i >= 0; i--)
+          if (REM[i].f && !REM[i].done && !followHit(REM[i].t)) REM.splice(i, 1);
+        saveRem();
+        save();
+      })
+  );
+  $$('[data-fe]', dlg).forEach(
+    b =>
+      (b.onclick = () => {
+        const e = list[+b.dataset.fe],
+          r = REM.find(x => Math.abs(x.s - e.s) < 900e3 && followFold(x.t) === followFold(e.t));
+        progDialog((r && e.ch.find(c => c.key === r.k)) || e.ch[0], { s: r ? r.s : e.s, e: e.e, t: e.t, d: e.d });
+      })
+  );
+  setTimeout(() => {
+    const f = focusInput || !FOLLOW.length ? $('#fwI') : $('[data-fe]', dlg) || $('#dx');
+    if (f) f.focus();
+  }, 40);
+}
+Object.assign(PT, {
+  'My teams and shows': 'As minhas equipas e programas',
+  'Write a team, a sport or a show. When it is in the TV guide, AWplayer reminds you at the start, with the app open.':
+    'Escreve uma equipa, um desporto ou um programa. Quando estiver no guia de TV, o AWplayer avisa-te na hora, com a app aberta.',
+  'Team or show': 'Equipa ou programa',
+  'e.g. Benfica, MotoGP, MasterChef': 'por exemplo, Benfica, MotoGP, MasterChef',
+  Follow: 'Seguir',
+  'Stop following': 'Deixar de seguir',
+  Today: 'Hoje',
+  'Nothing in the TV guide for now. It appears here as soon as there is.':
+    'Nada no guia de TV por agora. Aparece aqui assim que houver.'
+});
 
 // ===== src/16-subtitles.js =====
 /* ---------- online subtitles (OpenSubtitles.com): search by film/episode, pick a language, switch on by itself ---------- */
@@ -9372,7 +9510,9 @@ const PROF_KEYS = [
   'ap.cur',
   'ap.last',
   'ap.gsel',
-  'ap.rem'
+  'ap.rem',
+  'ap.follow',
+  'ap.followNo'
 ];
 const PROF_COLORS = ['#2fd8ff', '#e50914', '#f5a623', '#7ed321', '#bd10e0', '#ff6fb5', '#50e3c2', '#ffd400'];
 const PROFS = LS.get('ap.profiles', null) || {

@@ -256,6 +256,7 @@ async function loadEpg(id, url) {
   const cache = await idbGet('epg:' + id);
   if (cache && Date.now() - cache.at < 6 * 3600e3) {
     S.epg = shiftEpg(cache.data);
+    followCheck();
     render();
     return;
   }
@@ -270,6 +271,7 @@ async function loadEpg(id, url) {
     const data = await parseXMLTVAsync(buf);
     S.epg = shiftEpg(data);
     idbSet('epg:' + id, { at: Date.now(), data });
+    followCheck();
     render();
     if (S.cur) showInfo(S.cur);
   } catch (e) {

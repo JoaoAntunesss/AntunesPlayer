@@ -14,7 +14,9 @@ const PROF_KEYS = [
   'ap.cur',
   'ap.last',
   'ap.gsel',
-  'ap.rem'
+  'ap.rem',
+  'ap.follow',
+  'ap.followNo'
 ];
 const PROF_COLORS = ['#2fd8ff', '#e50914', '#f5a623', '#7ed321', '#bd10e0', '#ff6fb5', '#50e3c2', '#ffd400'];
 const PROFS = LS.get('ap.profiles', null) || {

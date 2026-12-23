@@ -1093,3 +1093,7 @@ body.tv:is([data-view=browse],[data-view=search]) .search{max-width:none}
 body.tv .ch:focus-visible{transform:none}
 body.tv .cats button{font-size:15px;gap:8px}body.tv .gq input{font-size:15px}
 @media (min-width:721px){body.tv[data-mode=live] #vBrowse{grid-template-columns:204px minmax(0,1fr) minmax(0,1.05fr)}}
+
+/* teams and shows to follow */
+.fwadd{display:flex;gap:8px;margin:10px 0}.fwadd input{flex:1;min-width:0}.fwadd .btn{white-space:nowrap}
+.fwl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.fwl .btn .i{width:14px;height:14px;opacity:.7}
