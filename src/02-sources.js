@@ -15,6 +15,7 @@ async function selectSource(id, refresh) {
   S.epg = {};
   S.loadErr = '';
   let data = refresh ? null : await idbGet('ch:' + id);
+  if (S.srcId !== id) return; // entretanto escolheu outra lista
   if (data && data.v !== 4) data = null;
   if (!data) {
     S.loading = true;
@@ -24,7 +25,9 @@ async function selectSource(id, refresh) {
       data.v = 4;
       data.at = Date.now();
       await idbSet('ch:' + id, data);
+      if (S.srcId !== id) return;
     } catch (e) {
+      if (S.srcId !== id) return;
       S.loading = false;
       S.loadErr = t('Could not load the playlist') + ': ' + e.message;
       render();

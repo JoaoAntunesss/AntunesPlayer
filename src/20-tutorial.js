@@ -151,6 +151,7 @@ function tourStart(name, force) {
   tourNext();
 }
 function tourPress() {
+  if (!TOUR || !TOUR.el) return;
   const st = TOUR.steps[TOUR.i],
     el = TOUR.el;
   if (st[3] === 'click') {

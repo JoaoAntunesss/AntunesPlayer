@@ -354,7 +354,9 @@ function parseM3U(text) {
       continue;
     }
     if (/^#EXTINF/i.test(l)) {
-      const c = l.indexOf(','),
+      // a vírgula que separa o nome é a primeira fora das aspas: group-title="Filmes, Ação"
+      const m = /^(?:[^",]|"[^"]*")*,/.exec(l),
+        c = m ? m[0].length - 1 : l.indexOf(','),
         head = l.slice(0, c < 0 ? undefined : c);
       cur = {
         name: (c < 0 ? '' : l.slice(c + 1)).trim() || attr(head, 'tvg-name'),
@@ -634,6 +636,7 @@ async function selectSource(id, refresh) {
   S.epg = {};
   S.loadErr = '';
   let data = refresh ? null : await idbGet('ch:' + id);
+  if (S.srcId !== id) return; // entretanto escolheu outra lista
   if (data && data.v !== 4) data = null;
   if (!data) {
     S.loading = true;
@@ -643,7 +646,9 @@ async function selectSource(id, refresh) {
       data.v = 4;
       data.at = Date.now();
       await idbSet('ch:' + id, data);
+      if (S.srcId !== id) return;
     } catch (e) {
+      if (S.srcId !== id) return;
       S.loading = false;
       S.loadErr = t('Could not load the playlist') + ': ' + e.message;
       render();
@@ -7473,6 +7478,7 @@ function tourStart(name, force) {
   tourNext();
 }
 function tourPress() {
+  if (!TOUR || !TOUR.el) return;
   const st = TOUR.steps[TOUR.i],
     el = TOUR.el;
   if (st[3] === 'click') {

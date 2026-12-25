@@ -29,7 +29,9 @@ function parseM3U(text) {
       continue;
     }
     if (/^#EXTINF/i.test(l)) {
-      const c = l.indexOf(','),
+      // a vírgula que separa o nome é a primeira fora das aspas: group-title="Filmes, Ação"
+      const m = /^(?:[^",]|"[^"]*")*,/.exec(l),
+        c = m ? m[0].length - 1 : l.indexOf(','),
         head = l.slice(0, c < 0 ? undefined : c);
       cur = {
         name: (c < 0 ? '' : l.slice(c + 1)).trim() || attr(head, 'tvg-name'),
