@@ -2,7 +2,7 @@
 await import('./build-app.mjs'); // js/app.js from src/
 import { cpSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 rmSync('www', { recursive: true, force: true }); mkdirSync('www', { recursive: true });
-for (const f of ['index.html', 'style.css', 'manifest.json', 'icon-192.png', 'icon-512.png', 'js', 'fonts', 'data']) if (existsSync(f)) cpSync(f, 'www/' + f, { recursive: true });
+for (const f of ['index.html', 'style.css', 'manifest.json', 'icon-192.png', 'icon-512.png', 'js', 'fonts', 'data', 'img']) if (existsSync(f)) cpSync(f, 'www/' + f, { recursive: true });
 try {
   const { transformSync } = await import('esbuild');
   for (const [f, loader] of [['www/js/app.js', 'js'], ['www/style.css', 'css']]) {

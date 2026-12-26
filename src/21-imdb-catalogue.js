@@ -203,6 +203,7 @@ function fxGridWire(box) {
   );
   gridIO.observe(sent);
 }
+Object.assign(PT, { 'This playlist has no films or series.': 'Esta lista não tem filmes nem séries.' });
 function renderFlix() {
   const box = $('#vFlix'),
     tab = S.flixTab,
@@ -380,6 +381,11 @@ function renderFlix() {
     lazyHtml = rowHtmlF;
     body +=
       lazyRest.splice(0, 8).map(rowHtmlF).join('') + (lazyRest.length ? '<div class="fxmore" id="fxMore"></div>' : '');
+    // a playlist without posters has no rows to show: list every title instead of leaving the page empty
+    if (!body.trim())
+      body = all.length
+        ? fxGridHtml(t('All titles'), all, false)
+        : `<div class="empty"><p>${t('This playlist has no films or series.')}</p></div>`;
   }
   box.innerHTML =
     `<div class="fxbar"><button class="fxlogo" data-ft="all">AW<span>FLIX</span></button><nav class="fxtabs fxnav" aria-label="AWFLIX">${tabs

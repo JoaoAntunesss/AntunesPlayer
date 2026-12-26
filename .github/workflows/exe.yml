@@ -18,7 +18,7 @@ jobs:
         run: |
           echo "window.AP_BUILD = ${{ github.run_number }};" > js/build.js
           mkdir -p desktop/app desktop/build
-          cp -r index.html style.css manifest.json icon-192.png icon-512.png js fonts desktop/app/
+          cp -r index.html style.css manifest.json icon-192.png icon-512.png js fonts img desktop/app/
           cp icon-512.png desktop/build/icon.png
       - name: Build portable EXE and installer
         working-directory: desktop

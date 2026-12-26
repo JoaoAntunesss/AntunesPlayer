@@ -127,7 +127,7 @@ Object.assign(PT, {
 });
 if (!LS.get('ap.lang', '') && !S.sources.length) {
   openDlg(
-    `<h2>Português ou English?</h2><p class="mut">Escolha a língua da app · Choose the app language</p><div class="row" style="justify-content:center;gap:12px;margin-top:14px"><button class="btn p" data-lg="pt" style="min-width:150px">🇵🇹 Português</button><button class="btn p" data-lg="en" style="min-width:150px">🇬🇧 English</button></div>`
+    `<h2>Português ou English?</h2><p class="mut">Escolha a língua da app · Choose the app language</p><div class="row" style="justify-content:center;gap:12px;margin-top:14px"><button class="btn p" data-lg="pt" style="min-width:150px">Português</button><button class="btn p" data-lg="en" style="min-width:150px">English</button></div>`
   );
   $$('[data-lg]', dlg).forEach(
     b =>

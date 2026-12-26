@@ -3313,7 +3313,9 @@ function renderHeader() {
               : 'Search channels, movies, series…'
         )
       : vw === 'browse'
-        ? t('Search') + ' · ' + t(TITLES[S.mode])
+        ? innerWidth < 720
+          ? t('Search')
+          : t('Search') + ' · ' + t(TITLES[S.mode])
         : '';
   $('#bGuide').hidden = !(vw === 'home' || (vw === 'browse' && S.mode === 'live'));
   $('#bSearch').hidden = !(vw === 'home' || vw === 'flix') || !S.sources.length;
@@ -3461,8 +3463,8 @@ function renderHome() {
       .filter(c => c && c.kind === 'live')
       .slice(0, 14);
   box.innerHTML = `<div class="hgrid">
-    <button class="tile t-live" data-go="live">${TRACE}${ic('tv')}<b>${t('Live TV')}</b>${cnt(L, t('channels'))}</button>
-    <button class="tile t-mov t-flix" data-go="flix">${TRACE}${ic('film')}<b>AW<span class="fxr">FLIX</span></b>${ld ? `<small>${t('Loading your playlist…')}</small>` : `<small>${seg(M, 'cnt')} ${t('movies')} · ${seg(Se, 'cnt')} ${t('series')}</small>`}<span class="fxchips"><span data-go2="movies">${ic('film')} ${t('Movies')}</span><span data-go2="series">${ic('series')} ${t('Series')}</span></span></button>
+    <button class="tile t-live" data-go="live">${TRACE}<img class="tart" src="img/tv.webp" alt="" loading="lazy">${ic('tv')}<b>${t('Live TV')}</b>${cnt(L, t('channels'))}</button>
+    <button class="tile t-mov t-flix" data-go="flix">${TRACE}<img class="tart" src="img/claquete.webp" alt="" loading="lazy">${ic('film')}<b>AW<span class="fxr">FLIX</span></b>${ld ? `<small>${t('Loading your playlist…')}</small>` : `<small>${seg(M, 'cnt')} ${t('movies')} · ${seg(Se, 'cnt')} ${t('series')}</small>`}<span class="fxchips"><span data-go2="movies">${ic('film')} ${t('Movies')}</span><span data-go2="series">${ic('series')} ${t('Series')}</span></span></button>
     <div class="minis">
       <button class="mini" data-go="guide">${ic('guide')}<span>${t('TV guide')}</span></button>
       <button class="mini" data-go="now">${ic('now')}<span>${t('On now')}</span></button>
@@ -7781,6 +7783,7 @@ function fxGridWire(box) {
   );
   gridIO.observe(sent);
 }
+Object.assign(PT, { 'This playlist has no films or series.': 'Esta lista não tem filmes nem séries.' });
 function renderFlix() {
   const box = $('#vFlix'),
     tab = S.flixTab,
@@ -7958,6 +7961,11 @@ function renderFlix() {
     lazyHtml = rowHtmlF;
     body +=
       lazyRest.splice(0, 8).map(rowHtmlF).join('') + (lazyRest.length ? '<div class="fxmore" id="fxMore"></div>' : '');
+    // a playlist without posters has no rows to show: list every title instead of leaving the page empty
+    if (!body.trim())
+      body = all.length
+        ? fxGridHtml(t('All titles'), all, false)
+        : `<div class="empty"><p>${t('This playlist has no films or series.')}</p></div>`;
   }
   box.innerHTML =
     `<div class="fxbar"><button class="fxlogo" data-ft="all">AW<span>FLIX</span></button><nav class="fxtabs fxnav" aria-label="AWFLIX">${tabs
@@ -10395,7 +10403,7 @@ Object.assign(PT, {
 });
 if (!LS.get('ap.lang', '') && !S.sources.length) {
   openDlg(
-    `<h2>Português ou English?</h2><p class="mut">Escolha a língua da app · Choose the app language</p><div class="row" style="justify-content:center;gap:12px;margin-top:14px"><button class="btn p" data-lg="pt" style="min-width:150px">🇵🇹 Português</button><button class="btn p" data-lg="en" style="min-width:150px">🇬🇧 English</button></div>`
+    `<h2>Português ou English?</h2><p class="mut">Escolha a língua da app · Choose the app language</p><div class="row" style="justify-content:center;gap:12px;margin-top:14px"><button class="btn p" data-lg="pt" style="min-width:150px">Português</button><button class="btn p" data-lg="en" style="min-width:150px">English</button></div>`
   );
   $$('[data-lg]', dlg).forEach(
     b =>

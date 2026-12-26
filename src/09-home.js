@@ -14,7 +14,9 @@ function renderHeader() {
               : 'Search channels, movies, series…'
         )
       : vw === 'browse'
-        ? t('Search') + ' · ' + t(TITLES[S.mode])
+        ? innerWidth < 720
+          ? t('Search')
+          : t('Search') + ' · ' + t(TITLES[S.mode])
         : '';
   $('#bGuide').hidden = !(vw === 'home' || (vw === 'browse' && S.mode === 'live'));
   $('#bSearch').hidden = !(vw === 'home' || vw === 'flix') || !S.sources.length;
@@ -162,8 +164,8 @@ function renderHome() {
       .filter(c => c && c.kind === 'live')
       .slice(0, 14);
   box.innerHTML = `<div class="hgrid">
-    <button class="tile t-live" data-go="live">${TRACE}${ic('tv')}<b>${t('Live TV')}</b>${cnt(L, t('channels'))}</button>
-    <button class="tile t-mov t-flix" data-go="flix">${TRACE}${ic('film')}<b>AW<span class="fxr">FLIX</span></b>${ld ? `<small>${t('Loading your playlist…')}</small>` : `<small>${seg(M, 'cnt')} ${t('movies')} · ${seg(Se, 'cnt')} ${t('series')}</small>`}<span class="fxchips"><span data-go2="movies">${ic('film')} ${t('Movies')}</span><span data-go2="series">${ic('series')} ${t('Series')}</span></span></button>
+    <button class="tile t-live" data-go="live">${TRACE}<img class="tart" src="img/tv.webp" alt="" loading="lazy">${ic('tv')}<b>${t('Live TV')}</b>${cnt(L, t('channels'))}</button>
+    <button class="tile t-mov t-flix" data-go="flix">${TRACE}<img class="tart" src="img/claquete.webp" alt="" loading="lazy">${ic('film')}<b>AW<span class="fxr">FLIX</span></b>${ld ? `<small>${t('Loading your playlist…')}</small>` : `<small>${seg(M, 'cnt')} ${t('movies')} · ${seg(Se, 'cnt')} ${t('series')}</small>`}<span class="fxchips"><span data-go2="movies">${ic('film')} ${t('Movies')}</span><span data-go2="series">${ic('series')} ${t('Series')}</span></span></button>
     <div class="minis">
       <button class="mini" data-go="guide">${ic('guide')}<span>${t('TV guide')}</span></button>
       <button class="mini" data-go="now">${ic('now')}<span>${t('On now')}</span></button>
