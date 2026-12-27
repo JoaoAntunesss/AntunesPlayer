@@ -1097,3 +1097,10 @@ body.tv .cats button{font-size:15px;gap:8px}body.tv .gq input{font-size:15px}
 /* teams and shows to follow */
 .fwadd{display:flex;gap:8px;margin:10px 0}.fwadd input{flex:1;min-width:0}.fwadd .btn{white-space:nowrap}
 .fwl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.fwl .btn .i{width:14px;height:14px;opacity:.7}
+
+/* definições arrumadas por grupos */
+.sgrp{padding:4px 0 16px}.sgrp+.sgrp{border-top:1px solid var(--line);padding-top:14px}
+.sgrp>h3{margin:6px 0 4px;font-size:17px;font-weight:700}
+.sgrp>.btn{width:100%;justify-content:flex-start;margin:8px 0 0!important}.sgrp>.keys{margin-top:14px}
+dialog.settings>.row:last-child{justify-content:flex-end!important}
+@media (max-width:720px){.stabs{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}.stabs button{justify-content:center;padding:9px 6px;min-height:42px}}
