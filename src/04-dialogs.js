@@ -223,54 +223,52 @@ Object.assign(PT, {
 });
 const SET_TABS = [
   ['general', 'General', 'home'],
-  ['look', 'Look', 'sun'],
-  ['player', 'Player', 'play'],
   ['lists', 'Playlists', 'stack'],
+  ['player', 'Player', 'play'],
+  ['look', 'Look', 'sun'],
   ['parental', 'Parental', 'lock'],
-  ['about', 'About', 'info']
+  ['about', 'Help', 'info']
 ];
-const SET_MAP = {
-  sAcc: 'general',
-  sBug: 'about',
-  sStats: 'about',
-  sPin: 'parental',
-  sFxLook: 'look',
-  sStart: 'general',
-  sNum: 'general',
-  sTv: 'general',
-  sLang: 'general',
-  sStyle: 'look',
-  sTheme: 'look',
-  cAcc: 'look',
-  cFx: 'look',
-  sDig: 'look',
-  sBg: 'look',
-  cRst: 'look',
-  sPan: 'look',
-  sSub: 'player',
-  sStab: 'player',
-  sOff: 'player',
-  sAuto: 'lists',
-  sSA: 'player',
-  sOK: 'player',
-  sOU: 'player',
-  sCats: 'parental',
-  sBak: 'lists',
-  sFavs: 'lists',
-  sUpd: 'about'
-};
-function tabOfNode(n) {
-  if (!n || n.nodeType !== 1) return null;
-  const ids = [n.id, ...$$('[id]', n).map(x => x.id)].filter(Boolean);
-  for (const id of ids) if (SET_MAP[id]) return SET_MAP[id];
-  if (n.matches('[data-sl2]') || $('[data-sl2]', n)) return 'player';
-  if ($('[data-r]', n) || $('[data-d]', n)) return 'lists';
-  if (n.classList.contains('keys')) return 'about';
-  return null;
+Object.assign(PT, {
+  Help: 'Ajuda',
+  Account: 'Conta',
+  'Start and language': 'Arranque e idioma',
+  'This device': 'Este aparelho',
+  'My playlists': 'As minhas listas',
+  'Updates and guide': 'Atualização e guia',
+  'Favourites and backup': 'Favoritos e cópia de segurança',
+  Subtitles: 'Legendas',
+  Menus: 'Menus',
+  'Help and app': 'Ajuda e app'
+});
+// what each tab holds, in order: [tab, heading, controls]
+const SET_GROUPS = [
+  ['general', 'Account', ['sAcc']],
+  ['general', 'Start and language', ['sStart', 'sLang']],
+  ['general', 'This device', ['sTv', 'sLite']],
+  ['lists', 'My playlists', ['playlists']],
+  ['lists', 'Updates and guide', ['sAuto', 'sOff']],
+  ['lists', 'Favourites and backup', ['sFavs', 'sBak']],
+  ['player', 'Live TV', ['sStab', 'sPan']],
+  ['player', 'Subtitles', ['sSub', 'sSA', 'subLangs', 'sOK']],
+  ['look', 'Menus', ['sStyle', 'sTheme', 'sBg', 'sFxLook']],
+  ['look', 'Colours', ['cAcc', 'cFx', 'sDig', 'cRst']],
+  ['parental', 'Parental control', ['sPin', 'sCats']],
+  ['about', 'Help and app', ['sTour', 'sUpd', 'sBug', 'sStats']],
+  ['about', 'Keyboard & remote', ['sNum', 'keys']]
+];
+const SET_KEYS = SET_GROUPS.flatMap(g => g[2]);
+function setKeyOf(n) {
+  if (n.classList.contains('keys')) return 'keys';
+  if (n.matches('[data-sl2]') || $('[data-sl2]', n)) return 'subLangs';
+  if ($('[data-r]', n)) return 'playlists';
+  return [n.id, ...$$('[id]', n).map(x => x.id)].find(id => SET_KEYS.includes(id)) || null;
 }
 function tabifySettings() {
   const kids = [...dlg.children],
     title = kids.shift(),
+    last = kids.pop(),
+    units = {},
     panes = {},
     nav = document.createElement('div');
   nav.className = 'stabs';
@@ -282,48 +280,44 @@ function tabifySettings() {
     panes[k] = p;
     nav.insertAdjacentHTML('beforeend', `<button data-st="${k}" role="tab">${ic(i)}<span>${t(l)}</span></button>`);
   });
-  const last = kids[kids.length - 1],
-    upd = last && $('#sUpd', last);
-  if (upd) panes.about.appendChild(upd);
-  let cur = 'general',
-    pending = [];
-  kids.slice(0, -1).forEach(n => {
-    let tb = tabOfNode(n);
-    if (!tb && n.tagName === 'LABEL') tb = tabOfNode(n.nextElementSibling);
-    if (!tb && n.tagName === 'H2') {
-      let x = n.nextElementSibling;
-      while (x && !tb) {
-        tb = tabOfNode(x) || (x.tagName === 'LABEL' && tabOfNode(x.nextElementSibling));
-        x = x.nextElementSibling;
-      }
+  const add = (k, ...n) => (units[k] = units[k] || []).push(...n);
+  // these buttons share a row with others: each one goes to its own place
+  ['sTour', 'sUpd', 'sFavs', 'sBak', 'sCats'].forEach(id => {
+    const b = $('#' + id, dlg);
+    if (b) {
+      b.remove();
+      add(id, b);
     }
-    if (n.tagName === 'H2' || n.tagName === 'LABEL') {
-      pending.push(n);
-      if (tb) {
-        pending.forEach(p => panes[tb].appendChild(p));
-        pending = [];
-        cur = tb;
-      }
+  });
+  let labels = [],
+    prev = null;
+  kids.forEach(n => {
+    if (n.tagName === 'H2') {
+      prev = n.textContent.trim() === t('Playlists') ? 'playlists' : null;
       return;
     }
-    tb = tb || cur;
-    pending.forEach(p => panes[tb].appendChild(p));
-    pending = [];
-    panes[tb].appendChild(n);
-    cur = tb;
-  });
-  pending.forEach(p => panes[cur].appendChild(p));
-  {
-    const bk = $('#sBak', panes.parental),
-      fv = $('#sFavs', panes.parental);
-    if (bk || fv) {
-      const r = document.createElement('div');
-      r.className = 'row';
-      r.style.justifyContent = 'flex-start';
-      [bk, fv].forEach(x => x && r.appendChild(x));
-      panes.lists.insertBefore(r, panes.lists.firstChild);
+    if (n.tagName === 'LABEL') {
+      labels.push(n);
+      return;
     }
-  }
+    if (n.classList.contains('row') && !n.children.length) return;
+    prev = setKeyOf(n) || prev || 'other';
+    add(prev, ...labels, n);
+    labels = [];
+  });
+  SET_GROUPS.forEach(([tab, head, keys]) => {
+    const found = keys.filter(k => units[k]);
+    if (!found.length) return;
+    const g = document.createElement('section');
+    g.className = 'sgrp';
+    g.innerHTML = `<h3>${t(head)}</h3>`;
+    found.forEach(k => {
+      g.append(...units[k]);
+      delete units[k];
+    });
+    panes[tab].appendChild(g);
+  });
+  Object.values(units).forEach(n => panes.about.append(...n)); // nothing gets lost
   dlg.innerHTML = '';
   dlg.appendChild(title);
   dlg.appendChild(nav);

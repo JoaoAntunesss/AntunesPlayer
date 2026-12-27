@@ -105,8 +105,13 @@ function settingsNav(k, cur) {
   const nav = $('.stabs', dlg),
     pane = $('.spane:not([hidden])', dlg);
   if (!nav || !pane || !cur) return false;
-  const ok = el => !el.disabled && !el.closest('[hidden]') && el.getBoundingClientRect().height > 0,
-    sel = 'button, [tabindex="0"], input, select, textarea';
+  // fields inside a closed "Advanced" block cannot take the focus: stop at its title, which opens it
+  const ok = el =>
+      !el.disabled &&
+      !el.closest('[hidden]') &&
+      (el.tagName === 'SUMMARY' || !el.closest('details:not([open])')) &&
+      el.getBoundingClientRect().height > 0,
+    sel = 'button, [tabindex="0"], input, select, textarea, summary';
   const items = $$(sel, pane).filter(ok),
     foot = $$(sel, dlg).filter(el => ok(el) && !nav.contains(el) && !pane.contains(el) && !el.closest('.sbody')),
     tab = $('[data-st].on', nav);
