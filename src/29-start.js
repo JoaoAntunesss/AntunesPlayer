@@ -103,6 +103,31 @@ window.addEventListener('ap-resume', () => {
 window.addEventListener('ap-stop', () => {
   if (AMB) ambientEnd(true);
 });
+/* Another app (or the TV home screen) in front: the web player stops too, as the native engine already does by itself
+   (NativeVideo.background). Live channels are closed, which also frees the provider's connection and the memory of the
+   video, and start again on the way back; films only pause. */
+let bgCur = null;
+window.addEventListener('ap-stop', () => {
+  if (MV.on) MV.cells.forEach(mvStop);
+  if (NV.on) return;
+  if (S.cur && S.cur.kind !== 'live') {
+    if (!v.paused) v.pause();
+    savePos();
+    return;
+  }
+  if (S.cur) bgCur = S.cur;
+  clearTimeout(stallT);
+  stallT = null;
+  clearTimeout(startT);
+  startT = 0;
+  destroyPlayer();
+});
+window.addEventListener('ap-resume', () => {
+  const c = bgCur;
+  bgCur = null;
+  if (c && S.cur === c && !NV.on) play(c, true);
+  if (MV.on) MV.cells.forEach(mvPlay);
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && AMB) ambientEnd(true);
 });

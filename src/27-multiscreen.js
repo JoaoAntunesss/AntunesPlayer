@@ -10,11 +10,13 @@ function mvPlay(cell) {
     url = cu,
     isHls = /m3u8/i.test(cu);
   el.muted = MV.cells.indexOf(cell) !== MV.aud;
+  const my = (cell.n = (cell.n || 0) + 1); // mvStop() changes it: a picture closed while loading must not start
   (async () => {
     try {
       if (isHls) {
         if (!window.Hls && (NATIVE || !el.canPlayType('application/vnd.apple.mpegurl')))
           await loadScript('js/hls.min.js');
+        if (cell.n !== my) return;
         if (window.Hls && Hls.isSupported()) {
           const h = (cell.h = new Hls(
             Object.assign(
@@ -35,6 +37,7 @@ function mvPlay(cell) {
         } else el.src = url;
       } else {
         if (!window.mpegts) await loadScript('js/mpegts.min.js');
+        if (cell.n !== my) return;
         if (window.mpegts && mpegts.isSupported()) {
           const m = (cell.m = mpegts.createPlayer(
             { type: 'mpegts', isLive: true, url },
@@ -52,6 +55,7 @@ function mvPlay(cell) {
         } else el.src = url;
       }
       await el.play().catch(() => {
+        if (cell.n !== my) return;
         el.muted = true;
         el.play().catch(() => {});
       });
@@ -59,6 +63,7 @@ function mvPlay(cell) {
   })();
 }
 function mvStop(cell) {
+  cell.n = (cell.n || 0) + 1;
   try {
     if (cell.h) cell.h.destroy();
   } catch (e) {}

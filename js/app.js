@@ -973,8 +973,10 @@ let hls = null,
   numBuf = '',
   numT,
   retried = false,
-  rec = null;
+  rec = null,
+  playN = 0; // changes every time the player is stopped or starts something else
 function destroyPlayer() {
+  playN++;
   if (NV.on) nvStop(); // films and series on Android: the native engine (src/32-native-video.js)
   $$('#v track[data-os]').forEach(x => x.remove());
   if (hls) {
@@ -1148,6 +1150,10 @@ async function play(c, isRetry) {
   S.dbg = '';
   stopRec(true);
   destroyPlayer();
+  // Stopped (or another channel chosen) while this one was still loading: give up. Without this, leaving full screen
+  // for AWFLIX stopped the channel before hls.min.js had loaded, and it then started with nothing left to stop it.
+  const my = playN,
+    gone = () => my !== playN;
   armStart(c, isRetry);
   $('#screen').classList.toggle('vod', c.kind !== 'live');
   $('#msg').hidden = true;
@@ -1166,6 +1172,7 @@ async function play(c, isRetry) {
       await nvStart(c, cu); // Android films and series: native engine, any sound format (src/32-native-video.js)
     else if (isHls) {
       if (!window.Hls && (NATIVE || !v.canPlayType('application/vnd.apple.mpegurl'))) await loadScript('js/hls.min.js'); // in the app, hls.js + native HTTP is more reliable than the WebView's own HLS
+      if (gone()) return;
       if (window.Hls && Hls.isSupported()) {
         hls = new Hls(
           Object.assign(
@@ -1237,6 +1244,7 @@ async function play(c, isRetry) {
       } else v.src = url;
     } else if (isTs) {
       if (!window.mpegts) await loadScript('js/mpegts.min.js');
+      if (gone()) return;
       if (window.mpegts && mpegts.isSupported()) {
         mpg = mpegts.createPlayer(
           { type: 'mpegts', isLive: c.kind === 'live', url },
@@ -1262,21 +1270,23 @@ async function play(c, isRetry) {
         });
       } else v.src = url;
     } else v.src = url;
+    if (gone()) return;
     await v.play().catch(err => {
-      if (err && err.name === 'NotAllowedError') {
+      if (!gone() && err && err.name === 'NotAllowedError') {
         v.muted = true;
         $('#cMute').innerHTML = ic('mute');
         v.play().catch(() => {});
         toast(t('Tap for sound'));
       }
     });
+    if (gone()) return;
     if (c.kind !== 'live' && c.kind !== 'catchup') autoSubs(c);
     if (c.kind === 'live' && NATIVE && Capacitor.Plugins.ExtPlayer && Capacitor.Plugins.ExtPlayer.share)
       Capacitor.Plugins.ExtPlayer.share({ url: cu, name: c.name || '', ua: uaHdr()['User-Agent'] || '' }).catch(
         () => {}
       ); // TV home screen background
   } catch (e) {
-    showMsg(t('Could not play this'), whyHtml(c.url, false, String((e && e.message) || e)), true);
+    if (!gone()) showMsg(t('Could not play this'), whyHtml(c.url, false, String((e && e.message) || e)), true);
   }
 }
 /* Start timeout: a channel that is off air (an event channel before or after the game, a dead stream) often answers
@@ -9991,11 +10001,13 @@ function mvPlay(cell) {
     url = cu,
     isHls = /m3u8/i.test(cu);
   el.muted = MV.cells.indexOf(cell) !== MV.aud;
+  const my = (cell.n = (cell.n || 0) + 1); // mvStop() changes it: a picture closed while loading must not start
   (async () => {
     try {
       if (isHls) {
         if (!window.Hls && (NATIVE || !el.canPlayType('application/vnd.apple.mpegurl')))
           await loadScript('js/hls.min.js');
+        if (cell.n !== my) return;
         if (window.Hls && Hls.isSupported()) {
           const h = (cell.h = new Hls(
             Object.assign(
@@ -10016,6 +10028,7 @@ function mvPlay(cell) {
         } else el.src = url;
       } else {
         if (!window.mpegts) await loadScript('js/mpegts.min.js');
+        if (cell.n !== my) return;
         if (window.mpegts && mpegts.isSupported()) {
           const m = (cell.m = mpegts.createPlayer(
             { type: 'mpegts', isLive: true, url },
@@ -10033,6 +10046,7 @@ function mvPlay(cell) {
         } else el.src = url;
       }
       await el.play().catch(() => {
+        if (cell.n !== my) return;
         el.muted = true;
         el.play().catch(() => {});
       });
@@ -10040,6 +10054,7 @@ function mvPlay(cell) {
   })();
 }
 function mvStop(cell) {
+  cell.n = (cell.n || 0) + 1;
   try {
     if (cell.h) cell.h.destroy();
   } catch (e) {}
@@ -10370,6 +10385,31 @@ window.addEventListener('ap-resume', () => {
 });
 window.addEventListener('ap-stop', () => {
   if (AMB) ambientEnd(true);
+});
+/* Another app (or the TV home screen) in front: the web player stops too, as the native engine already does by itself
+   (NativeVideo.background). Live channels are closed, which also frees the provider's connection and the memory of the
+   video, and start again on the way back; films only pause. */
+let bgCur = null;
+window.addEventListener('ap-stop', () => {
+  if (MV.on) MV.cells.forEach(mvStop);
+  if (NV.on) return;
+  if (S.cur && S.cur.kind !== 'live') {
+    if (!v.paused) v.pause();
+    savePos();
+    return;
+  }
+  if (S.cur) bgCur = S.cur;
+  clearTimeout(stallT);
+  stallT = null;
+  clearTimeout(startT);
+  startT = 0;
+  destroyPlayer();
+});
+window.addEventListener('ap-resume', () => {
+  const c = bgCur;
+  bgCur = null;
+  if (c && S.cur === c && !NV.on) play(c, true);
+  if (MV.on) MV.cells.forEach(mvPlay);
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && AMB) ambientEnd(true);
