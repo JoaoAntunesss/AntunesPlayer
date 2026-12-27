@@ -6,7 +6,7 @@
   "author": "João Antunes",
   "main": "main.js",
   "license": "MIT",
-  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "25.1.8" },
   "build": {
     "appId": "com.antunes.player.desktop",
     "productName": "AntunesPlayer",
