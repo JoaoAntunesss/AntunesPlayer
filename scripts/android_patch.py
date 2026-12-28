@@ -21,11 +21,19 @@ act = 'android/app/src/main/java/com/antunes/player/MainActivity.java'
 os.makedirs(os.path.dirname(act), exist_ok=True)
 open(act, 'w', encoding='utf-8').write("""package com.antunes.player;
 
+import android.app.ActivityManager;
 import android.app.UiModeManager;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.WebView;
@@ -44,6 +52,11 @@ public class MainActivity extends BridgeActivity {
         UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
         final boolean tv = (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
             || getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        isTv = tv;
+        if (tv) {
+            IntentFilter f = new IntentFilter("com.antunes.player.CLOSE");
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(closer, f, Context.RECEIVER_EXPORTED); else registerReceiver(closer, f);
+        }
         if (getBridge() != null) {
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
@@ -71,11 +84,66 @@ public class MainActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         js("window.dispatchEvent(new Event('ap-stop'));");
+        behind = true;
+        if (isTv) { idle.removeCallbacks(idleClose); idle.postDelayed(idleClose, IDLE_MS); }
+    }
+
+    // On a TV the app does not stay open behind the others: a paused film keeps hundreds of MB and a video decoder, which
+    // slows every other app. It closes when the TV home screen opens another app (CLOSE) or after 5 minutes behind. The
+    // position was already saved by ap-stop. Never while recording or downloading, nor with an external player opened by it.
+    private static final long IDLE_MS = 5 * 60_000L;
+    private final Handler idle = new Handler(Looper.getMainLooper());
+    private boolean isTv, behind, outside, closing;
+    private final Runnable idleClose = () -> {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        // TV in standby: leave everything as it was for when it comes back
+        if (outside || (pm != null && !pm.isInteractive()) || !closeBehind()) again();
+    };
+    private final BroadcastReceiver closer = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { closeBehind(); }
+    };
+
+    private void again() {
+        if (behind) idle.postDelayed(this.idleClose, IDLE_MS);
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean closeBehind() {
+        if (!behind || closing) return false;
+        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        for (ActivityManager.RunningServiceInfo r : am.getRunningServices(50))
+            if (r.foreground && getPackageName().equals(r.service.getPackageName())) return false;
+        closing = true;
+        idle.removeCallbacksAndMessages(null);
+        // Short wait: the page writes the position and sends it to the account
+        idle.postDelayed(() -> {
+            if (!behind) { closing = false; return; }
+            finishAndRemoveTask();
+            idle.postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 400);
+        }, 700);
+        return true;
+    }
+
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        if (intent != null && !intent.hasCategory(Intent.CATEGORY_HOME)) outside = true;
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
+    @Override
+    public void onDestroy() {
+        idle.removeCallbacksAndMessages(null);
+        if (isTv) try { unregisterReceiver(closer); } catch (RuntimeException ignored) { }
+        if (closing) android.os.Process.killProcess(android.os.Process.myPid());
+        super.onDestroy();
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        behind = false;
+        outside = false;
+        idle.removeCallbacks(idleClose);
         js("window.dispatchEvent(new Event('ap-resume'));");
     }
 
