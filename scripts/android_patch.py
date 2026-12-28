@@ -294,6 +294,26 @@ public class ExtPlayerPlugin extends Plugin {
 
     // Voice search: opens the system's voice screen (on a TV it listens through the remote's microphone)
     // and returns what was said. No microphone permission is needed: the system voice app does the listening.
+    /** Saves a small text file in Downloads (Android 10 and up; before that the app copies the text instead). */
+    @PluginMethod
+    public void saveText(PluginCall call) {
+        if (android.os.Build.VERSION.SDK_INT < 29) { call.reject("unsupported"); return; }
+        android.content.ContentResolver cr = getContext().getContentResolver();
+        android.net.Uri u = null;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, call.getString("name", "awplayer.json"));
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/json");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+            u = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            try (java.io.OutputStream o = cr.openOutputStream(u)) { o.write(call.getString("text", "").getBytes("UTF-8")); }
+            call.resolve();
+        } catch (Exception e) {
+            if (u != null) try { cr.delete(u, null, null); } catch (Exception x) { }
+            call.reject("" + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void listen(PluginCall call) {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);

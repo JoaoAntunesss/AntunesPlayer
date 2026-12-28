@@ -695,6 +695,13 @@ const normName = x =>
     .replace(/^[a-z]{2,3}\s*[:|\-]\s*/, '')
     .replace(/\b(fhd|uhd|hd|sd|4k|hevc|h265|backup|\d{3,4}p)\b/g, '')
     .replace(/[^a-z0-9]+/g, '');
+const hostOf = u => {
+  try {
+    return new URL(u).host;
+  } catch (e) {
+    return '';
+  }
+};
 function importFavs(text) {
   let d;
   try {
@@ -733,11 +740,17 @@ function importFavs(text) {
   d.forEach(it => {
     const o = typeof it === 'object' && it ? it : { name: it },
       name = o.name || o.title || o.channel || o.canal || '';
+    // the number of a channel only means the same on the same provider: with a name, it has to agree with the name,
+    // or the file has to say it comes from this very server
+    const sid = o.stream_id != null ? o.stream_id : o.id != null ? o.id : o.sid,
+      bs = sid != null ? bySid[String(sid)] : null,
+      from = o.server || hostOf(o.url);
     const c =
       (o.url && byUrl[o.url]) ||
-      ((o.stream_id || o.id || o.sid) != null && bySid[String(o.stream_id || o.id || o.sid)]) ||
+      (bs && (!name || normName(bs.name) === normName(name)) && bs) ||
       (name && byName[String(name).toLowerCase().trim()]) ||
       (name && byNorm[normName(name)]) ||
+      (bs && (!from || from === hostOf(bs.url)) && bs) ||
       (typeof it === 'number' && byNum[it]) ||
       (o.num && !name && byNum[+o.num]);
     if (c) {
@@ -772,7 +785,8 @@ function favsJson() {
         num: c.num || null,
         stream_id: c.sid != null ? c.sid : undefined,
         group: c.group || '',
-        url: c.url
+        // an Xtream address carries the login: the file only says which server it came from
+        ...(c.sid != null ? { server: hostOf(c.url) } : { url: c.url })
       }))
     },
     null,
@@ -831,10 +845,20 @@ function favsDialog() {
     }
     importFavs(txt);
   };
-  $('#fExp').onclick = () => {
+  $('#fExp').onclick = async () => {
+    // the Android app has no browser downloads: it saves the file itself, or copies the text on older versions
+    if (NATIVE) {
+      try {
+        await Capacitor.Plugins.ExtPlayer.saveText({ name: 'awplayer-favoritos.json', text: favsJson() });
+        toast(t('Saved in Downloads'));
+      } catch (e) {
+        $('#fCopy').click();
+      }
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([favsJson()], { type: 'application/json' }));
-    a.download = 'antunesplayer-favoritos.json';
+    a.download = 'awplayer-favoritos.json';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -2505,6 +2529,7 @@ Object.assign(PT, {
   'or paste the JSON': 'ou cola o JSON',
   Export: 'Exportar',
   'Copy JSON': 'Copiar JSON',
+  'Saved in Downloads': 'Guardado nas Transferências',
   Import: 'Importar',
   Copied: 'Copiado',
   'Select and copy the text': 'Seleciona e copia o texto',

@@ -104,6 +104,7 @@ Object.assign(PT, {
   'or paste the JSON': 'ou cola o JSON',
   Export: 'Exportar',
   'Copy JSON': 'Copiar JSON',
+  'Saved in Downloads': 'Guardado nas Transferências',
   Import: 'Importar',
   Copied: 'Copiado',
   'Select and copy the text': 'Seleciona e copia o texto',
