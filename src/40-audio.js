@@ -1,11 +1,11 @@
 /* ---------- films and series: which sound to play when the file has several ----------
    With nothing said, Android plays the track in the phone's language, which is the dubbed one. By default the app now
-   plays the original: the track marked as original, else the language the film was made in (data/langs.json, built from
-   TMDB by scripts/langs.py, for what is not in English), else the most likely one. Settings can prefer the dubbed track.
+   plays English, or Portuguese when the film was made in Portuguese (data/langs.json, built from TMDB by
+   scripts/langs.py), and another language only when the file has neither. Settings can prefer the dubbed track.
    A choice made in the Audio menu is never changed, and a series keeps it in the next episodes. */
 Object.assign(PT, {
   'Sound of films and series': 'Som dos filmes e séries',
-  'Original version': 'Versão original',
+  'Original (English or Portuguese first)': 'Original (inglês ou português primeiro)',
   'Dubbed in my language': 'Dobrado na minha língua',
   'As the device decides': 'Como o aparelho decidir',
   'Kids profiles always start with the dubbed version.': 'Os perfis de criança começam sempre pela versão dobrada.'
@@ -85,7 +85,7 @@ const audLang = x => {
 };
 const AUX = /coment|commentary|descri[cçp]|descriptive|\bad\b|karaok/i;
 /* list: [{ i, n, l: language, lb: label, on }], mode: 'orig' | 'dub', orig: the film's language if known.
-   Returns the index to play, or -1 to leave what is playing. */
+   Returns the index to play, or -1 to leave what is playing (nothing to say: the file's first sound). */
 function audPick(list, mode, orig, mine) {
   const tr = list.map(x => ({ i: x.i, on: x.on, lang: audLang(x), lb: String(x.lb || x.n || '') })),
     ok = tr.filter(x => !AUX.test(x.lb));
@@ -95,18 +95,12 @@ function audPick(list, mode, orig, mine) {
     return m && m.length ? (m.find(x => x.on) || m[0]).i : -1;
   };
   if (mode === 'dub') return take(mine);
-  const o = ok.filter(x => /\borig|\bv\.?o\.?\b/i.test(x.lb));
-  if (o.length === 1) return o[0].i;
-  let r = take(orig);
+  // English or Portuguese first (Portuguese when the film was made in it), and only without them another language
+  let r = orig === 'pt' ? take('pt') : take('en');
+  if (r < 0) r = orig === 'pt' ? take('en') : take('pt');
   if (r >= 0) return r;
-  if (orig) return -1; // the original is not in the file
-  const langs = [...new Set(ok.map(x => x.lang).filter(Boolean))],
-    others = langs.filter(l => l !== mine);
-  // few tracks and one that is hardly ever a dub (Japanese, Korean…): that is the original
-  const rare = others.filter(l => !['en', 'pt', 'es', 'fr', 'de', 'it'].includes(l));
-  if (langs.length <= 3 && rare.length === 1) return take(rare[0]);
-  r = take('en');
-  return r >= 0 ? r : others.length === 1 ? take(others[0]) : -1;
+  const o = ok.filter(x => /\borig|\bv\.?o\.?\b/i.test(x.lb));
+  return o.length === 1 ? o[0].i : take(orig);
 }
 
 /* the original language of a title, by its TMDB id ('' when not known) */
@@ -197,4 +191,4 @@ async function audAuto() {
   } catch (e) {}
 }
 v.addEventListener('loadedmetadata', audAuto);
-v.addEventListener('emptied', () => (AUD = { key: '', done: false }));
+['emptied', 'loadstart'].forEach(ev => v.addEventListener(ev, () => (AUD = { key: '', done: false })));

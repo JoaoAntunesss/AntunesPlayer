@@ -40,10 +40,13 @@ check node scripts/native-e2e.mjs stop
 check node scripts/native-e2e.mjs play MULTI
 check node scripts/native-e2e.mjs audio pt
 check node scripts/native-e2e.mjs stop
+check node scripts/native-e2e.mjs play OUTRA
+check node scripts/native-e2e.mjs audio ja
+check node scripts/native-e2e.mjs stop
 check node scripts/native-e2e.mjs play DOBRADO
-check node scripts/native-e2e.mjs audio ja
+check node scripts/native-e2e.mjs audio en
 check node scripts/native-e2e.mjs sub
-check node scripts/native-e2e.mjs audio ja
+check node scripts/native-e2e.mjs audio en
 check node scripts/native-e2e.mjs stop
 
 for f in AC3 DTS EAC3; do

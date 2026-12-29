@@ -33,6 +33,8 @@ http://10.0.2.2:8000/movie/test-eac3.mkv
 http://10.0.2.2:8000/movie/test-multi.mkv
 #EXTINF:-1 group-title="Filmes",Teste DOBRADO (2024)
 http://10.0.2.2:8000/movie/test-dobrado.mkv
+#EXTINF:-1 group-title="Filmes",Teste OUTRA (2024)
+http://10.0.2.2:8000/movie/test-outra.mkv
 #EXTINF:-1 group-title="Desporto",Canal Teste Futebol
 http://10.0.2.2:8000/live/canal.m3u8
 `;
