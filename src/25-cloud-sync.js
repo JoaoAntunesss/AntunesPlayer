@@ -23,6 +23,7 @@ const CK = ['ap.sources', 'ap.favs', 'ap.lists', 'ap.set'],
     'subLangs',
     'subSize',
     'subAuto',
+    'audio',
     'osKey',
     'numberMode'
   ],

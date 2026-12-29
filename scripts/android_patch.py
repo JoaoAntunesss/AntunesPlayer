@@ -1095,13 +1095,14 @@ public class NativeVideo {
         return b.build();
     }
 
-    private void prefLangs(String lang, String langs) {
+    private void prefLangs(String lang, String langs, String audio) {
         ArrayList<String> pref = new ArrayList<>();
         if (lang != null && lang.length() >= 2) pref.add(lang.substring(0, 2));
         if (langs != null) for (String l : langs.split(",")) { String x = l.trim(); if (x.length() >= 2 && !pref.contains(x.substring(0, 2))) pref.add(x.substring(0, 2)); }
         p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_TEXT).clearOverridesOfType(C.TRACK_TYPE_AUDIO)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, pref.isEmpty())
+            .setPreferredAudioLanguages(audio == null || audio.isEmpty() ? new String[0] : audio.split(","))
             .setPreferredTextLanguages(pref.toArray(new String[0])).setSelectUndeterminedTextLanguage(!pref.isEmpty()).build());
     }
 
@@ -1117,7 +1118,7 @@ public class NativeVideo {
                 live = Boolean.TRUE.equals(call.getBoolean("live", false));
                 stab = call.getString("stab", "normal");
                 if (debug && !logging) { logging = true; p.addAnalyticsListener(new androidx.media3.exoplayer.util.EventLogger("NativeVideoTest")); }
-                prefLangs("", call.getString("subLangs", ""));
+                prefLangs("", call.getString("subLangs", ""), call.getString("audLangs", ""));
                 aspect(call.getString("aspect", "contain"));
                 p.setPlaybackParameters(PlaybackParameters.DEFAULT);
                 p.setVolume(1f);
@@ -1213,6 +1214,8 @@ public class NativeVideo {
                         o.put("i", idx.size());
                         o.put("n", name(gr.getTrackFormat(j), idx.size() + 1, type == C.TRACK_TYPE_AUDIO ? "Audio" : "Sub"));
                         o.put("on", gr.isTrackSelected(j));
+                        o.put("l", gr.getTrackFormat(j).language != null ? gr.getTrackFormat(j).language : "");
+                        o.put("lb", gr.getTrackFormat(j).label != null ? gr.getTrackFormat(j).label : "");
                         idx.add(new int[]{g, j});
                         (type == C.TRACK_TYPE_AUDIO ? au : tx).put(o);
                     }
