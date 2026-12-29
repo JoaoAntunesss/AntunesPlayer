@@ -11667,7 +11667,15 @@ setTimeout(() => {
 }, 4000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) planoCheck();
+  onlineSignal(document.hidden);
 });
+// "online now" in the AW panel: a short signal every 2 minutes while the app is on screen. Nothing about what is playing.
+function onlineSignal(leave) {
+  if (!C.user || !navigator.onLine || window.AP_TEST) return;
+  planoCall('appSinal', Object.assign({ app: 'player' }, leave ? { sair: 1 } : {})).catch(() => {});
+}
+setTimeout(() => document.hidden || onlineSignal(), 8000);
+setInterval(() => document.hidden || onlineSignal(), 120e3);
 setInterval(() => planoCheck(), 3600e3);
 
 // ===== src/35-offline.js =====
