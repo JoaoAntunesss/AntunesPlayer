@@ -637,7 +637,7 @@ async function selectSource(id, refresh) {
   S.loadErr = '';
   let data = refresh ? null : await idbGet('ch:' + id);
   if (S.srcId !== id) return; // entretanto escolheu outra lista
-  if (data && data.v !== 4) data = null;
+  if (data && (data.v !== 4 || srcStale(src, data))) data = null;
   if (!data) {
     S.loading = true;
     render();
@@ -645,6 +645,7 @@ async function selectSource(id, refresh) {
       data = await loadSource(src);
       data.v = 4;
       data.at = Date.now();
+      data.sig = srcSig(src);
       await idbSet('ch:' + id, data);
       if (S.srcId !== id) return;
     } catch (e) {
@@ -675,6 +676,7 @@ async function selectSource(id, refresh) {
         const nd = await loadSource(src);
         nd.v = 4;
         nd.at = Date.now();
+        nd.sig = srcSig(src);
         await idbSet('ch:' + id, nd);
         if (S.srcId !== id) return;
         S.channels = nd.list;
@@ -5923,22 +5925,248 @@ const srcUA = () => {
   const s = curSrc();
   return s && s.ua ? s.ua : '';
 };
+Object.assign(PT, {
+  'Leave empty to keep the saved one': 'Vazio: fica a que já tens',
+  'Moving your favourites…': 'A passar os teus favoritos…',
+  'Save anyway': 'Guardar mesmo assim',
+  'Your favourites may not come along.': 'Os favoritos podem não passar.',
+  'Playlist saved.': 'Lista guardada.',
+  'Favourites moved': 'Favoritos passados'
+});
 function editSourceDialog(id) {
   const s = S.sources.find(x => x.id === id);
   if (!s) return;
+  const xt = s.type === 'xtream',
+    link = !xt && s.text == null;
   openDlg(
-    `<h2>${ic('edit')} ${t('Edit playlist')}</h2><label>${t('Name')}</label><input id="eN" value="${esc(s.name)}"><label>${t('TV guide link (XMLTV, optional)')}</label><input id="eE" type="url" value="${esc(s.epg || '')}"><label>${t('User-Agent (optional, some providers need it)')}</label><input id="eU" value="${esc(s.ua || '')}" placeholder="VLC/3.0.20 LibVLC/3.0.20" autocomplete="off"><div class="row"><button class="btn" id="dx">${t('Cancel')}</button><button class="btn p" id="eOk">${t('Save')}</button></div>`
+    `<h2>${ic('edit')} ${t('Edit playlist')}</h2><label>${t('Name')}</label><input id="eN" value="${esc(s.name)}">${
+      xt
+        ? `<label>${t('Server (with http/https)')}</label><input id="eS" value="${esc(s.server)}" autocomplete="off" autocapitalize="off" spellcheck="false"><label>${t('Username')}</label><input id="eL" value="${esc(s.user)}" autocomplete="off" autocapitalize="off" spellcheck="false"><label>${t('Password')}</label><input id="eP" type="password" placeholder="${t('Leave empty to keep the saved one')}" autocomplete="new-password">`
+        : link
+          ? `<label>${t('Playlist link (M3U / M3U8)')}</label><input id="eK" type="url" value="${esc(s.url || '')}" autocomplete="off">`
+          : ''
+    }<label>${t('TV guide link (XMLTV, optional)')}</label><input id="eE" type="url" value="${esc(s.epg || '')}"><label>${t('User-Agent (optional, some providers need it)')}</label><input id="eU" value="${esc(s.ua || '')}" placeholder="VLC/3.0.20 LibVLC/3.0.20" autocomplete="off"><p class="fnote bad" id="eMsg" role="alert" hidden></p><div class="row"><button class="btn" id="dx">${t('Cancel')}</button><button class="btn p" id="eOk">${t('Save')}</button></div>`
   );
+  const ok = $('#eOk'),
+    msg = $('#eMsg');
+  let forced = '';
   $('#dx').onclick = listsDialog;
-  $('#eOk').onclick = () => {
-    s.name = $('#eN').value.trim() || s.name;
-    s.epg = $('#eE').value.trim();
-    s.ua = $('#eU').value.trim();
-    LS.set('ap.sources', S.sources);
-    toast(t('Saved'));
-    listsDialog();
-    if (s.id === S.srcId) selectSource(s.id, true);
+  ok.onclick = async () => {
+    const n = Object.assign({}, s, {
+      name: $('#eN').value.trim() || s.name,
+      epg: $('#eE').value.trim(),
+      ua: $('#eU').value.trim()
+    });
+    if (xt) {
+      n.server = $('#eS').value.trim();
+      if (n.server && !/^https?:\/\//i.test(n.server)) n.server = 'http://' + n.server;
+      n.user = $('#eL').value.trim();
+      n.pass = $('#eP').value || s.pass;
+    } else if (link) n.url = $('#eK').value.trim();
+    if (xt ? !/^https?:\/\/\S+$/i.test(n.server) || !n.user : link && !/^https?:\/\/\S+$/i.test(n.url)) {
+      toast(t('Fill in the fields'));
+      return;
+    }
+    const sig = srcSig(n);
+    if (sig === srcSig(s)) {
+      Object.assign(s, n);
+      LS.set('ap.sources', S.sources);
+      toast(t('Saved'));
+      listsDialog();
+      if (s.id === S.srcId) selectSource(s.id, true);
+      return;
+    }
+    // the server or the login changed: check it first, then take favourites and progress along
+    ok.disabled = true;
+    ok.textContent = t('Checking your details…');
+    const gone = () => !dlg.open || !ok.isConnected;
+    let err = forced === sig ? '' : await testSource(n),
+      data = null;
+    if (gone()) return;
+    if (!err) {
+      ok.textContent = t('Moving your favourites…');
+      try {
+        data = await loadSource(n);
+      } catch (e) {
+        if (forced !== sig) err = t('Could not load the playlist') + ': ' + e.message;
+      }
+      if (gone()) return;
+    }
+    if (err) {
+      forced = sig;
+      msg.textContent = err + ' ' + t('Your favourites may not come along.');
+      msg.hidden = false;
+      ok.disabled = false;
+      ok.textContent = t('Save anyway');
+      msg.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    await moveSource(s, n, data);
   };
+}
+
+/* ---------- a playlist changes server or login ----------
+   Every favourite, list and progress mark is kept by a code made from the channel's name and address, and the address has
+   the server and the login in it. When those change, each code is worked out again for the same channel. */
+const srcSig = s => hash(s.type === 'xtream' ? [s.server, s.user, s.pass].join('\n') : s.url || '');
+const srcPre = (s, kind) =>
+  `${s.server.replace(/\/+$/, '')}/${kind}/${encodeURIComponent(s.user)}/${encodeURIComponent(s.pass)}/`;
+// the saved channel list was loaded with another server or login (changed on another device)
+function srcStale(src, data) {
+  if (src.type !== 'xtream') return !!data.sig && data.sig !== srcSig(src);
+  const c = (data.list || []).find(x => x.kind === 'live');
+  return !!c && !c.url.startsWith(srcPre(src, 'live'));
+}
+const XK = ['live', 'movie', 'series'];
+async function moveSource(old, neu, data) {
+  const map = new Map(),
+    xt = old.type === 'xtream',
+    list = data ? data.list : [],
+    saved = await idbGet('ch:' + old.id),
+    oldList = (saved && saved.list) || [],
+    oldKeys = new Set(oldList.map(c => c.key)),
+    newKeys = new Set(list.map(c => c.key));
+  let same = 0;
+  if (xt)
+    list.forEach(c => {
+      const k = XK.find(x => c.url.startsWith(srcPre(neu, x)));
+      if (!k) return;
+      const was = hash((c.name || '') + '|' + srcPre(old, k) + c.url.slice(srcPre(neu, k).length));
+      if (oldList.length && !oldKeys.has(was)) return;
+      same++;
+      map.set(was, c.key);
+    });
+  // another provider (or a channel that got another number): the same name
+  const exact = new Map(),
+    loose = new Map(),
+    low = c => c.kind + '|' + (c.name || '').toLowerCase().trim(),
+    norm = c => c.kind + '|' + normName(c.name);
+  list.forEach(c => {
+    if (!exact.has(low(c))) exact.set(low(c), c);
+    if (normName(c.name) && !loose.has(norm(c))) loose.set(norm(c), c);
+  });
+  oldList.forEach(c => {
+    if (map.has(c.key) || newKeys.has(c.key)) return;
+    const n = exact.get(low(c)) || loose.get(norm(c));
+    if (n) map.set(c.key, n.key);
+  });
+  try {
+    if (S.cur) stopPlayback();
+    LS.set('ap.pos', POS);
+    LS.set('ap.dur', DUR);
+    saveWatch();
+  } catch (e) {}
+  S.switching = true; // no sync until the reload: memory still holds the old codes
+  const boxes = Object.keys(localStorage).filter(
+      k => PROF_KEYS.includes(k) || ['ap.submem', 'ap.newep', 'ap.epc'].includes(k) || k.startsWith('ap.prof.')
+    ),
+    sameProvider = xt && same > 0 && same >= list.filter(c => c.kind !== 'series').length / 2;
+  if (sameProvider) await moveEpisodes(old, neu, list, boxes, map);
+  const swap = v => {
+    if (typeof v === 'string') {
+      if (map.has(v)) return map.get(v);
+      if (/^[[{]/.test(v))
+        try {
+          return JSON.stringify(swap(JSON.parse(v)));
+        } catch (e) {
+          return v;
+        }
+      if (sameProvider)
+        for (const k of XK) if (v.startsWith(srcPre(old, k))) return srcPre(neu, k) + v.slice(srcPre(old, k).length);
+      return v;
+    }
+    if (Array.isArray(v)) {
+      const r = v.map(swap);
+      return r.every(x => typeof x === 'string') ? [...new Set(r)] : r;
+    }
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [map.get(k) || k, swap(x)]));
+    return v;
+  };
+  const mine = S.favs.filter(k => map.has(k) || oldKeys.has(k)),
+    moved = mine.filter(k => map.has(k) || newKeys.has(k)).length;
+  boxes.forEach(k => localStorage.setItem(k, swap(localStorage.getItem(k))));
+  if (data) await idbSet('ch:' + old.id, Object.assign(data, { v: 4, at: Date.now(), sig: srcSig(neu) }));
+  else await idbDel('ch:' + old.id);
+  await idbDel('epg:' + old.id);
+  delete neu.epgUrl;
+  LS.set(
+    'ap.sources',
+    S.sources.map(x => (x.id === old.id ? neu : x))
+  );
+  LS.set('ap.favs', LS.get('ap.favs', []));
+  LS.set('ap.lists', LS.get('ap.lists', []));
+  sessionStorage.setItem(
+    'ap.moved',
+    t('Playlist saved.') + (mine.length ? ` ${t('Favourites moved')}: ${moved}/${mine.length}` : '')
+  );
+  location.hash = '#home';
+  location.reload();
+}
+// episodes are not in the channel list: ask the provider for the series being watched
+async function moveEpisodes(old, neu, list, boxes, map) {
+  const a = srcPre(old, 'series'),
+    b = srcPre(neu, 'series'),
+    names = {},
+    want = new Set();
+  const put = (name, rest) => map.set(hash(name + '|' + a + rest), hash(name + '|' + b + rest));
+  const read = o => {
+    if (typeof o === 'string') {
+      try {
+        o = JSON.parse(o);
+      } catch (e) {
+        return;
+      }
+    }
+    if (!o || typeof o !== 'object') return;
+    Object.entries(o).forEach(([k, x]) => {
+      if (x && x.url && x.ser && x.url.startsWith(a)) put(x.name.replace(/ · S[^·]*$/, ''), x.url.slice(a.length));
+      if (k === 'ap.slast') read2(x);
+    });
+  };
+  const read2 = o => {
+    try {
+      Object.keys(JSON.parse(o)).forEach(k => want.add(k));
+    } catch (e) {}
+  };
+  boxes.forEach(k => {
+    const v = localStorage.getItem(k);
+    if (k === 'ap.slast') read2(v);
+    else if (k === 'ap.eps') read(v);
+    else if (k.startsWith('ap.prof.')) {
+      read(v);
+      try {
+        read(JSON.parse(v)['ap.eps']);
+      } catch (e) {}
+    }
+  });
+  list.forEach(c => c.kind === 'series' && (names[c.key] = c));
+  const q = [...want]
+      .map(k => names[k])
+      .filter(Boolean)
+      .slice(0, 40),
+    until = Date.now() + 25000;
+  const work = async () => {
+    while (q.length && Date.now() < until) {
+      const c = q.shift();
+      try {
+        const d = await fetchJson(
+          `${neu.server.replace(/\/+$/, '')}/player_api.php?username=${encodeURIComponent(neu.user)}&password=${encodeURIComponent(neu.pass)}&action=get_series_info&series_id=${encodeURIComponent(c.seriesId)}`
+        );
+        Object.values((d && d.episodes) || {}).forEach(l =>
+          (l || []).forEach(e => put(c.name, `${e.id}.${e.container_extension || 'mp4'}`))
+        );
+      } catch (e) {}
+    }
+  };
+  await Promise.race([Promise.all([work(), work(), work()]), new Promise(r => setTimeout(r, 30000))]);
+}
+{
+  const m = sessionStorage.getItem('ap.moved');
+  if (m) {
+    sessionStorage.removeItem('ap.moved');
+    setTimeout(() => toast(m), 1200);
+  }
 }
 
 /* ---------- follow a team or a show: every time it is in the guide, the reminder is set by itself ---------- */
@@ -8939,6 +9167,8 @@ const sameSrc = (a, b) =>
   a.type === b.type &&
   (a.type === 'xtream' ? a.server === b.server && a.user === b.user : (a.url || a.name) === (b.url || b.name));
 function applyBundle(b, mode, pick, sync) {
+  const cs = curSrc(),
+    was = cs ? srcSig(cs) : '';
   C.applying = true;
   try {
     const rs = (b.sources || []).filter(x => !pick || pick.includes(x.id));
@@ -8980,7 +9210,10 @@ function applyBundle(b, mode, pick, sync) {
     C.applying = false;
   }
   if (typeof refreshVis === 'function') refreshVis();
-  if (!S.sources.some(x => x.id === S.srcId)) selectSource(S.sources[0] && S.sources[0].id);
+  const now = S.sources.find(x => x.id === S.srcId);
+  if (!now) selectSource(S.sources[0] && S.sources[0].id);
+  else if (was && cs.id === now.id && srcSig(now) !== was)
+    selectSource(now.id); // new server or login: load its channels
   else render();
 }
 // what this device changed since the last sync (so a newer copy from another device does not undo it)

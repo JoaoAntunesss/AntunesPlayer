@@ -16,7 +16,7 @@ async function selectSource(id, refresh) {
   S.loadErr = '';
   let data = refresh ? null : await idbGet('ch:' + id);
   if (S.srcId !== id) return; // entretanto escolheu outra lista
-  if (data && data.v !== 4) data = null;
+  if (data && (data.v !== 4 || srcStale(src, data))) data = null;
   if (!data) {
     S.loading = true;
     render();
@@ -24,6 +24,7 @@ async function selectSource(id, refresh) {
       data = await loadSource(src);
       data.v = 4;
       data.at = Date.now();
+      data.sig = srcSig(src);
       await idbSet('ch:' + id, data);
       if (S.srcId !== id) return;
     } catch (e) {
@@ -54,6 +55,7 @@ async function selectSource(id, refresh) {
         const nd = await loadSource(src);
         nd.v = 4;
         nd.at = Date.now();
+        nd.sig = srcSig(src);
         await idbSet('ch:' + id, nd);
         if (S.srcId !== id) return;
         S.channels = nd.list;

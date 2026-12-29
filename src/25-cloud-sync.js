@@ -205,6 +205,8 @@ const sameSrc = (a, b) =>
   a.type === b.type &&
   (a.type === 'xtream' ? a.server === b.server && a.user === b.user : (a.url || a.name) === (b.url || b.name));
 function applyBundle(b, mode, pick, sync) {
+  const cs = curSrc(),
+    was = cs ? srcSig(cs) : '';
   C.applying = true;
   try {
     const rs = (b.sources || []).filter(x => !pick || pick.includes(x.id));
@@ -246,7 +248,10 @@ function applyBundle(b, mode, pick, sync) {
     C.applying = false;
   }
   if (typeof refreshVis === 'function') refreshVis();
-  if (!S.sources.some(x => x.id === S.srcId)) selectSource(S.sources[0] && S.sources[0].id);
+  const now = S.sources.find(x => x.id === S.srcId);
+  if (!now) selectSource(S.sources[0] && S.sources[0].id);
+  else if (was && cs.id === now.id && srcSig(now) !== was)
+    selectSource(now.id); // new server or login: load its channels
   else render();
 }
 // what this device changed since the last sync (so a newer copy from another device does not undo it)
