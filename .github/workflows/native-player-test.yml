@@ -4,7 +4,7 @@ name: Test native player (Android emulator)
 on:
   workflow_dispatch:
   push:
-    branches: [main, audio-original]
+    branches: [main]
     paths: ['scripts/android_patch.py', 'scripts/native-*', 'src/**', '.github/workflows/native-player-test.yml']
 jobs:
   test:
