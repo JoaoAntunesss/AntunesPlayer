@@ -96,10 +96,11 @@ function audPick(list, mode, orig, mine) {
   };
   if (mode === 'dub') return take(mine);
   // English or Portuguese first (Portuguese when the film was made in it), and only without them another language
+  const o = ok.filter(x => /\borig|\bv\.?o\.?\b/i.test(x.lb));
   let r = orig === 'pt' ? take('pt') : take('en');
+  if (r < 0 && o.length === 1 && !o[0].lang) return o[0].i; // marked as original, with no language written
   if (r < 0) r = orig === 'pt' ? take('en') : take('pt');
   if (r >= 0) return r;
-  const o = ok.filter(x => /\borig|\bv\.?o\.?\b/i.test(x.lb));
   return o.length === 1 ? o[0].i : take(orig);
 }
 
