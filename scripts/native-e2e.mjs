@@ -29,6 +29,12 @@ http://10.0.2.2:8000/movie/test-ac3.mkv
 http://10.0.2.2:8000/movie/test-dca.mkv
 #EXTINF:-1 group-title="Filmes",Teste EAC3 (2024)
 http://10.0.2.2:8000/movie/test-eac3.mkv
+#EXTINF:-1 group-title="Filmes",Teste MULTI (2024)
+http://10.0.2.2:8000/movie/test-multi.mkv
+#EXTINF:-1 group-title="Filmes",Teste DOBRADO (2024)
+http://10.0.2.2:8000/movie/test-dobrado.mkv
+#EXTINF:-1 group-title="Filmes",Teste OUTRA (2024)
+http://10.0.2.2:8000/movie/test-outra.mkv
 #EXTINF:-1 group-title="Desporto",Canal Teste Futebol
 http://10.0.2.2:8000/live/canal.m3u8
 `;
@@ -77,6 +83,16 @@ try {
   } else if (step === 'tracks') {
     out = await ev(`Capacitor.Plugins.ExtPlayer.nvTracks()`);
     ok = out.audio && out.audio.length >= 1 && out.text && out.text.length >= 1;
+  } else if (step === 'audio') {
+    // the sound that is playing: "audio en" expects English, though the file starts with Portuguese
+    const tr = await ev(`Capacitor.Plugins.ExtPlayer.nvTracks()`);
+    out = tr.audio;
+    ok = tr.audio.length > 1 && tr.audio.filter(x => x.on).length === 1 && tr.audio.find(x => x.on).l.startsWith(arg);
+  } else if (step === 'dubbed') {
+    // chosen by hand in the menu, as people do
+    out.r = await ev(`(async () => { document.querySelector('#cTrk').click(); await new Promise(r => setTimeout(r, 1500)); const b = [...document.querySelectorAll('dialog [data-k="a"]')].find(x => /portug/i.test(x.innerText)); if (!b) return 'no button'; b.click(); return b.innerText; })()`);
+    await sleep(2500);
+    ok = /portug/i.test(out.r);
   } else if (step === 'live') {
     await ev(`location.hash = '#live'; 1`); // from the channel list, as people do
     await sleep(1500);

@@ -138,6 +138,7 @@ function nvStart(c, url) {
       ua: uaHdr()['User-Agent'] || '',
       pos: 0,
       subLangs: S.set.subAuto === false || c.kind === 'live' ? '' : subLangs().join(','),
+      audLangs: c.kind === 'live' ? '' : audMode() === 'orig' ? 'en,pt' : audMode() === 'dub' ? LANG : '',
       live: c.kind === 'live',
       stab: stabLevel(c),
       aspect: v.style.objectFit || 'contain',

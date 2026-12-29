@@ -1095,14 +1095,17 @@ public class NativeVideo {
         return b.build();
     }
 
-    private void prefLangs(String lang, String langs) {
+    private void prefLangs(String lang, String langs, String audio) {
         ArrayList<String> pref = new ArrayList<>();
         if (lang != null && lang.length() >= 2) pref.add(lang.substring(0, 2));
         if (langs != null) for (String l : langs.split(",")) { String x = l.trim(); if (x.length() >= 2 && !pref.contains(x.substring(0, 2))) pref.add(x.substring(0, 2)); }
         p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
-            .clearOverridesOfType(C.TRACK_TYPE_TEXT).clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, pref.isEmpty())
             .setPreferredTextLanguages(pref.toArray(new String[0])).setSelectUndeterminedTextLanguage(!pref.isEmpty()).build());
+        // null: the same film goes on (a subtitle was added), so the sound stays as it was
+        if (audio != null) p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .setPreferredAudioLanguages(audio.isEmpty() ? new String[0] : audio.split(",")).build());
     }
 
     void open(PluginCall call) {
@@ -1117,7 +1120,7 @@ public class NativeVideo {
                 live = Boolean.TRUE.equals(call.getBoolean("live", false));
                 stab = call.getString("stab", "normal");
                 if (debug && !logging) { logging = true; p.addAnalyticsListener(new androidx.media3.exoplayer.util.EventLogger("NativeVideoTest")); }
-                prefLangs("", call.getString("subLangs", ""));
+                prefLangs("", call.getString("subLangs", ""), call.getString("audLangs", ""));
                 aspect(call.getString("aspect", "contain"));
                 p.setPlaybackParameters(PlaybackParameters.DEFAULT);
                 p.setVolume(1f);
@@ -1179,6 +1182,9 @@ public class NativeVideo {
         if (i < 0 || i >= idx.size()) { b.setTrackTypeDisabled(type, true); p.setTrackSelectionParameters(b.build()); return; }
         int[] gi = idx.get(i);
         if (gi[0] >= t.getGroups().size()) return;
+        // the language too: adding a subtitle opens the film again, and there the exact track is no longer recognised
+        String al = type == C.TRACK_TYPE_AUDIO ? t.getGroups().get(gi[0]).getTrackFormat(gi[1]).language : null;
+        if (al != null) b.setPreferredAudioLanguages(al);
         b.setTrackTypeDisabled(type, false).addOverride(new TrackSelectionOverride(t.getGroups().get(gi[0]).getMediaTrackGroup(), gi[1]));
         p.setTrackSelectionParameters(b.build());
     }
@@ -1213,6 +1219,8 @@ public class NativeVideo {
                         o.put("i", idx.size());
                         o.put("n", name(gr.getTrackFormat(j), idx.size() + 1, type == C.TRACK_TYPE_AUDIO ? "Audio" : "Sub"));
                         o.put("on", gr.isTrackSelected(j));
+                        o.put("l", gr.getTrackFormat(j).language != null ? gr.getTrackFormat(j).language : "");
+                        o.put("lb", gr.getTrackFormat(j).label != null ? gr.getTrackFormat(j).label : "");
                         idx.add(new int[]{g, j});
                         (type == C.TRACK_TYPE_AUDIO ? au : tx).put(o);
                     }
@@ -1239,7 +1247,7 @@ public class NativeVideo {
                     .setLanguage(l2).setLabel(label).setSelectionFlags(C.SELECTION_FLAG_DEFAULT | C.SELECTION_FLAG_FORCED).build();
                 long pos = p.getCurrentPosition();
                 boolean pw = p.getPlayWhenReady();
-                prefLangs(l2, "");
+                prefLangs(l2, "", null);
                 p.setMediaItem(item(), pos);
                 p.prepare();
                 p.setPlayWhenReady(pw);

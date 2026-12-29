@@ -158,7 +158,7 @@ const openTracks = async () => {
   if (NV.on) {
     const tr = await nvTracks();
     (tr.audio || []).forEach(x => {
-      au.push({ i: x.i, n: x.n });
+      au.push({ i: x.i, n: x.n, l: x.l, lb: x.lb });
       if (x.on) cur.a = x.i;
     });
     (tr.text || []).forEach(x => {
@@ -166,7 +166,9 @@ const openTracks = async () => {
       if (x.on) cur.s = x.i;
     });
   } else if (hls) {
-    (hls.audioTracks || []).forEach((x, i) => au.push({ i, n: x.name || x.lang || 'Audio ' + (i + 1) }));
+    (hls.audioTracks || []).forEach((x, i) =>
+      au.push({ i, n: x.name || x.lang || 'Audio ' + (i + 1), l: x.lang, lb: x.name })
+    );
     (hls.subtitleTracks || []).forEach((x, i) =>
       su.push({ i, n: x.name || x.lang || 'Sub ' + (i + 1), l: x.lang || '' })
     );
@@ -174,7 +176,7 @@ const openTracks = async () => {
   } else {
     if (v.audioTracks && v.audioTracks.length > 1)
       [...v.audioTracks].forEach((x, i) => {
-        au.push({ i, n: x.label || x.language || 'Audio ' + (i + 1) });
+        au.push({ i, n: x.label || x.language || 'Audio ' + (i + 1), l: x.language, lb: x.label });
         if (x.enabled) cur.a = i;
       });
     [...v.textTracks]
@@ -208,6 +210,7 @@ const openTracks = async () => {
     b =>
       (b.onclick = () => {
         const i = +b.dataset.i;
+        if (b.dataset.k === 'a') audRemember(S.cur, au.find(y => y.i === i) || {});
         if (b.dataset.k === 's' && S.cur && S.cur.ser) {
           // series: remember it for the next episodes (an online subtitle remembers itself when it is chosen)
           const x = su.find(y => y.i === i);
