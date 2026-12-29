@@ -1987,10 +1987,10 @@ function settingsDialog() {
     ['dub', 'Dubbed in my language'],
     ['file', 'As the device decides']
   ]
-    .map(x => `<option value="${x[0]}" ${audMode() === x[0] ? 'selected' : ''}>${t(x[1])}</option>`)
+    .map(x => `<option value="${x[0]}" ${(s.audio || 'orig') === x[0] ? 'selected' : ''}>${t(x[1])}</option>`)
     .join(
       ''
-    )}</select><p class="fnote">${t('In a kids profile, the dubbed version comes first.')}</p><details class="sadv"><summary>${t('Advanced: your own OpenSubtitles account')}</summary><label>${t('OpenSubtitles API key')}</label><input id="sOK" value="${esc(s.osKey || '')}" autocomplete="off" placeholder="${t('Built in (optional: your own key)')}"><label>${t('OpenSubtitles account (optional: 20 a day instead of 5)')}</label><div class="row" style="justify-content:flex-start;gap:8px"><input id="sOU" placeholder="${t('Username')}" value="${esc((LS.get('ap.osu', null) || {}).u || '')}" autocomplete="off" style="flex:1"><input id="sOP" type="password" placeholder="${t('Password')}" value="${esc((LS.get('ap.osu', null) || {}).p || '')}" autocomplete="off" style="flex:1"></div></details>
+    )}</select><p class="fnote">${t('Kids profiles always start with the dubbed version.')}</p><details class="sadv"><summary>${t('Advanced: your own OpenSubtitles account')}</summary><label>${t('OpenSubtitles API key')}</label><input id="sOK" value="${esc(s.osKey || '')}" autocomplete="off" placeholder="${t('Built in (optional: your own key)')}"><label>${t('OpenSubtitles account (optional: 20 a day instead of 5)')}</label><div class="row" style="justify-content:flex-start;gap:8px"><input id="sOU" placeholder="${t('Username')}" value="${esc((LS.get('ap.osu', null) || {}).u || '')}" autocomplete="off" style="flex:1"><input id="sOP" type="password" placeholder="${t('Password')}" value="${esc((LS.get('ap.osu', null) || {}).p || '')}" autocomplete="off" style="flex:1"></div></details>
   <h2 style="margin-top:18px">${t('Colours')}</h2><label>${t('App colour (Live TV, menus, effects)')}</label>${colorPicker('cAcc', s.accent, getComputedStyle(document.documentElement).getPropertyValue('--acc').trim())}<label>${t('AWFLIX colour')}</label>${colorPicker('cFx', s.fxColor, '#e50914')}<label>${t('Numbers (clock and channels)')}</label><select id="sDig"><option value="" ${!s.digits ? 'selected' : ''}>${t('Theme default')}</option><option value="accent" ${s.digits === 'accent' ? 'selected' : ''}>${t('Same as the app colour')}</option></select><label>${t('Background')}</label><select id="sBg">${[
     ['circuit', 'Circuit lines'],
     ['plain', 'Plain'],
@@ -12207,7 +12207,7 @@ Object.assign(PT, {
   'Original version': 'Versão original',
   'Dubbed in my language': 'Dobrado na minha língua',
   'As the device decides': 'Como o aparelho decidir',
-  'In a kids profile, the dubbed version comes first.': 'Num perfil de criança, a versão dobrada vem primeiro.'
+  'Kids profiles always start with the dubbed version.': 'Os perfis de criança começam sempre pela versão dobrada.'
 });
 const A3 = {
   por: 'pt',
@@ -12352,7 +12352,7 @@ function audRemember(c, x) {
   LS.set('ap.audmem', a);
   AUD.done = true;
 }
-const audMode = () => S.set.audio || (kidsOn() ? 'dub' : 'orig');
+const audMode = () => (kidsOn() ? 'dub' : S.set.audio || 'orig');
 let AUD = { key: '', done: false };
 const audNow = async () => {
   if (NV.on) return (await nvTracks()).audio || [];

@@ -8,7 +8,7 @@ Object.assign(PT, {
   'Original version': 'Versão original',
   'Dubbed in my language': 'Dobrado na minha língua',
   'As the device decides': 'Como o aparelho decidir',
-  'In a kids profile, the dubbed version comes first.': 'Num perfil de criança, a versão dobrada vem primeiro.'
+  'Kids profiles always start with the dubbed version.': 'Os perfis de criança começam sempre pela versão dobrada.'
 });
 const A3 = {
   por: 'pt',
@@ -153,7 +153,7 @@ function audRemember(c, x) {
   LS.set('ap.audmem', a);
   AUD.done = true;
 }
-const audMode = () => S.set.audio || (kidsOn() ? 'dub' : 'orig');
+const audMode = () => (kidsOn() ? 'dub' : S.set.audio || 'orig');
 let AUD = { key: '', done: false };
 const audNow = async () => {
   if (NV.on) return (await nvTracks()).audio || [];

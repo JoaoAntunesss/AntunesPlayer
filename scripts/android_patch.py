@@ -1100,10 +1100,12 @@ public class NativeVideo {
         if (lang != null && lang.length() >= 2) pref.add(lang.substring(0, 2));
         if (langs != null) for (String l : langs.split(",")) { String x = l.trim(); if (x.length() >= 2 && !pref.contains(x.substring(0, 2))) pref.add(x.substring(0, 2)); }
         p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
-            .clearOverridesOfType(C.TRACK_TYPE_TEXT).clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, pref.isEmpty())
-            .setPreferredAudioLanguages(audio == null || audio.isEmpty() ? new String[0] : audio.split(","))
             .setPreferredTextLanguages(pref.toArray(new String[0])).setSelectUndeterminedTextLanguage(!pref.isEmpty()).build());
+        // null: the same film goes on (a subtitle was added), so the sound stays as it was
+        if (audio != null) p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon().clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .setPreferredAudioLanguages(audio.isEmpty() ? new String[0] : audio.split(",")).build());
     }
 
     void open(PluginCall call) {
@@ -1180,6 +1182,9 @@ public class NativeVideo {
         if (i < 0 || i >= idx.size()) { b.setTrackTypeDisabled(type, true); p.setTrackSelectionParameters(b.build()); return; }
         int[] gi = idx.get(i);
         if (gi[0] >= t.getGroups().size()) return;
+        // the language too: adding a subtitle opens the film again, and there the exact track is no longer recognised
+        String al = type == C.TRACK_TYPE_AUDIO ? t.getGroups().get(gi[0]).getTrackFormat(gi[1]).language : null;
+        if (al != null) b.setPreferredAudioLanguages(al);
         b.setTrackTypeDisabled(type, false).addOverride(new TrackSelectionOverride(t.getGroups().get(gi[0]).getMediaTrackGroup(), gi[1]));
         p.setTrackSelectionParameters(b.build());
     }
@@ -1242,7 +1247,7 @@ public class NativeVideo {
                     .setLanguage(l2).setLabel(label).setSelectionFlags(C.SELECTION_FLAG_DEFAULT | C.SELECTION_FLAG_FORCED).build();
                 long pos = p.getCurrentPosition();
                 boolean pw = p.getPlayWhenReady();
-                prefLangs(l2, "");
+                prefLangs(l2, "", null);
                 p.setMediaItem(item(), pos);
                 p.prepare();
                 p.setPlayWhenReady(pw);
