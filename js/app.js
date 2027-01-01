@@ -4974,7 +4974,7 @@ function goRow(el) {
     heldT = setTimeout(() => $$('.held').forEach(x => x.classList.remove('held')), 220);
   }
   el.focus({ preventScroll: true });
-  if (document.body.classList.contains('tv') && !el.closest('dialog')) tvGlide(el, navHeld);
+  if (document.body.classList.contains('tv') && !el.closest('dialog')) tvGlide(el);
   else el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   return true;
 }
@@ -5016,7 +5016,39 @@ function listNav(k) {
   // a held key stops at the ends of the list
   return navHeld && !row.closest('#sres');
 }
+// Episodes: ▲ ▼ go straight to the episode before or after, without measuring the page; ▶ ◀ reach its download button
+function epNav(k) {
+  const cur = document.activeElement,
+    wrap = cur && cur.closest && cur.closest('.nfepw, .nfep, .ep');
+  if (!wrap) return false;
+  const main = wrap.matches('.nfepw') ? $('.nfep', wrap) : wrap;
+  if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const to = k === 'ArrowRight' ? cur === main && $$('button', wrap).find(b => b !== main && !b.disabled) : main;
+    if (!to || to === cur) return false;
+    to.focus({ preventScroll: true });
+    return true;
+  }
+  const n = k === 'ArrowDown' ? wrap.nextElementSibling : wrap.previousElementSibling;
+  // a held key stops at the ends of the list
+  if (!n || !n.matches('.nfepw, .nfep, .ep')) return navHeld;
+  return goRow(n.matches('.nfepw') ? $('.nfep', n) : n);
+}
+// Holding an arrow goes at a pace the eye can follow: one stop at a time, never piling up
+let paceT = 0;
+function tooSoon() {
+  if (!navHeld) {
+    paceT = 0;
+    return false;
+  }
+  const now = performance.now();
+  if (now - paceT < 115) return true;
+  paceT = now;
+  return false;
+}
 function spatial(k, scope) {
+  const ae = document.activeElement;
+  if (document.body.classList.contains('tv') && !(ae && ae.closest && ae.closest(ROWS)) && tooSoon()) return true;
+  if (k.startsWith('Arrow') && epNav(k)) return true;
   if (listNav(k)) return true;
   if (
     scope === dlg &&
@@ -5154,36 +5186,91 @@ function spatial(k, scope) {
 }
 // TV: glide like the big streaming apps — a row slides so the chosen item sits at its start,
 // and the page slides so the chosen row sits near the top (the hero stays whole while you are in it)
-function tvGlide(el, now) {
-  const smooth = now || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function tvGlide(el) {
   let row = null;
   for (let sc = el.parentElement; sc && sc !== document.body; sc = sc.parentElement) {
-    const cs = getComputedStyle(sc),
-      r = sc.getBoundingClientRect();
+    const cs = getComputedStyle(sc);
     if (/(auto|scroll)/.test(cs.overflowX) && sc.scrollWidth > sc.clientWidth + 2) {
       let it = el;
       while (it.parentElement && it.parentElement !== sc) it = it.parentElement; // whole card, e.g. the Top 10 number with its poster
-      const pad = parseFloat(cs.paddingLeft) || 0,
-        x = it.getBoundingClientRect().left - r.left + sc.scrollLeft - pad;
-      sc.scrollTo({ left: Math.max(0, Math.min(x, sc.scrollWidth - sc.clientWidth)), behavior: smooth });
+      const pad = parseFloat(cs.paddingLeft) || 0;
+      glide(sc, 'x', () => it.getBoundingClientRect().left - sc.getBoundingClientRect().left + sc.scrollLeft - pad);
       if (!row) row = sc.parentElement || sc;
     } else if (/(auto|scroll)/.test(cs.overflowY) && sc.scrollHeight > sc.clientHeight + 2) {
-      const box = (row && sc.contains(row) ? row : el).getBoundingClientRect(),
-        y = box.top - r.top + sc.scrollTop,
-        h = sc.clientHeight;
-      let to;
-      if (el.matches('.ch, .cpi')) {
+      const ref = row && sc.contains(row) ? row : el,
+        line = el.matches('.ch, .cpi') && el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0);
+      glide(sc, 'y', () => {
+        const top = sc.getBoundingClientRect().top - sc.scrollTop,
+          box = ref.getBoundingClientRect(),
+          y = box.top - top,
+          h = sc.clientHeight;
         // channel lists stop on whole rows: two rows above the chosen one, never half a row at the top
-        const step = el.offsetHeight + (parseFloat(getComputedStyle(el).marginBottom) || 0);
-        to = y + box.height < h * 0.62 ? 0 : y - step * 2;
-      } else if (y + Math.min(box.height, h * 0.5) < h * 0.62) to = 0;
-      else if (box.height > h * 0.7) to = el.getBoundingClientRect().top - r.top + sc.scrollTop - h * 0.3;
-      else to = y - h * 0.22;
-      sc.scrollTo({ top: Math.max(0, Math.min(to, sc.scrollHeight - h)), behavior: smooth });
+        if (line) return y + box.height < h * 0.62 ? 0 : y - line * 2;
+        if (y + Math.min(box.height, h * 0.5) < h * 0.62) return 0;
+        if (box.height > h * 0.7) return el.getBoundingClientRect().top - top - h * 0.3;
+        return y - h * 0.22;
+      });
       break;
     }
   }
 }
+/* The glide itself. The browser's own smooth scrolling starts again from a standstill every time it gets a new place to go,
+   so quick presses on the remote looked like hiccups. Here the area keeps the speed it already has and bends towards the
+   new place, like a spring without any bounce. It follows the clock, not the frames, so weak boxes stay in time too. */
+const GLIDE = new Map();
+let glideRaf = 0,
+  glideT = 0;
+function glide(sc, ax, aim) {
+  const prop = ax === 'x' ? 'scrollLeft' : 'scrollTop',
+    size = ax === 'x' ? 'Width' : 'Height',
+    max = () => Math.max(0, sc['scroll' + size] - sc['client' + size]),
+    goal = () => Math.max(0, Math.min(aim(), max()));
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    sc[prop] = goal();
+    return;
+  }
+  let axes = GLIDE.get(sc);
+  if (!axes) GLIDE.set(sc, (axes = {}));
+  const g = axes[ax];
+  if (g) g.goal = goal;
+  else axes[ax] = { prop, goal, span: sc['client' + size], pos: sc[prop], set: sc[prop], v: 0 };
+  if (!glideRaf) {
+    glideT = 0;
+    glideRaf = requestAnimationFrame(glideStep);
+  }
+}
+function glideStep(now) {
+  const dt = glideT ? Math.min(0.064, (now - glideT) / 1000) : 1 / 60;
+  glideT = now;
+  GLIDE.forEach((axes, sc) => {
+    for (const ax in axes) {
+      const g = axes[ax];
+      // the page moved by itself (an image or a row above took its real size): carry on from there
+      if (Math.abs(sc[g.prop] - g.set) > 1.5) g.pos = sc[g.prop];
+      const to = g.goal(),
+        d = g.pos - to,
+        w = 12 + 13 * Math.min(1, Math.abs(d) / (g.span * 0.8)),
+        c = g.v + w * d,
+        e = Math.exp(-w * dt);
+      g.pos = to + (d + c * dt) * e;
+      g.v = (g.v - w * c * dt) * e;
+      const end = !sc.isConnected || (Math.abs(g.pos - to) < 0.4 && Math.abs(g.v) < 12);
+      sc[g.prop] = end ? to : g.pos;
+      g.set = sc[g.prop];
+      if (end) delete axes[ax];
+    }
+    if (!Object.keys(axes).length) GLIDE.delete(sc);
+  });
+  glideRaf = GLIDE.size ? requestAnimationFrame(glideStep) : 0;
+}
+// TV title page: the "Back" circle leaves once the page moves, so it never sits on top of the seasons and episodes
+$('#vDetail').addEventListener('scroll', e => document.body.classList.toggle('scrolled', e.target.scrollTop > 120), {
+  passive: true
+});
+// a finger, a mouse wheel or a new screen takes over from the glide
+['wheel', 'touchstart', 'pointerdown'].forEach(n =>
+  document.addEventListener(n, () => GLIDE.clear(), { capture: true, passive: true })
+);
 document.addEventListener('keydown', e => {
   const k = e.key;
   if (e.defaultPrevented) return;

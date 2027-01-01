@@ -1104,3 +1104,4 @@ body.tv .cats button{font-size:15px;gap:8px}body.tv .gq input{font-size:15px}
 .sgrp>.btn{width:100%;justify-content:flex-start;margin:8px 0 0!important}.sgrp>.keys{margin-top:14px}
 dialog.settings>.row:last-child{justify-content:flex-end!important}
 @media (max-width:720px){.stabs{display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}.stabs button{justify-content:center;padding:9px 6px;min-height:42px}}
+body.tv[data-view=detail].scrolled #top{background:none;pointer-events:none}body.tv[data-view=detail] #bBack{transition:opacity .2s}body.tv[data-view=detail].scrolled #bBack:not(:focus){opacity:0}
